@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bozz Teleprompter Overlay</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body class="locked">
+    <div id="text-viewport" aria-hidden="true">
+      <div id="lines-layer"></div>
+    </div>
+    <!-- Invisible chrome, only active while unlocked: drag anywhere to move, drag right edge to resize. -->
+    <div id="drag-layer" title="Drag to move" aria-hidden="true"></div>
+    <div id="resize-handle" title="Drag to resize width"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "bozz-teleprompter",
+  "version": "0.1.0",
+  "description": "Open-source, cross-platform transparent floating teleprompter built with Electron and TypeScript.",
+  "license": "MIT",
+  "author": "Bozz Teleprompter contributors",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "build": "npm run build:main && npm run build:renderer",
+    "build:main": "tsc -p tsconfig.json",
+    "build:renderer": "tsc -p tsconfig.renderer.json && node scripts/copy-assets.mjs",
+    "dev": "npm run build && electron .",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dist": "npm run build && electron-builder",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

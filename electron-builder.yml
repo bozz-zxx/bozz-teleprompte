@@ -1,0 +1,44 @@
+appId: com.bozz.teleprompter
+productName: Bozz Teleprompter
+copyright: Copyright (c) 2026 Bozz Teleprompter contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - assets/**/*
+  - package.json
+
+asar: true
+
+win:
+  icon: build/icon.png
+  target:
+    - nsis
+    - portable
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-${version}-win-${arch}-setup.${ext}
+
+portable:
+  artifactName: ${productName}-${version}-win-${arch}-portable.${ext}
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.productivity
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+  target:
+    - dmg
+    - zip
+
+linux:
+  icon: build/icon.png
+  category: Utility
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+  target:
+    - AppImage

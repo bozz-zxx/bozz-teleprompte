@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bozz Teleprompter</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">T</span>
+          <div>
+            <h1>Bozz Teleprompter</h1>
+            <p class="subtitle" data-i18n="app.subtitle"></p>
+          </div>
+        </div>
+        <div class="topbar-controls">
+          <label class="field-inline">
+            <span data-i18n="lang.label"></span>
+            <select id="locale-select">
+              <option value="auto" data-i18n="lang.auto"></option>
+              <option value="zh" data-i18n="lang.zh"></option>
+              <option value="en" data-i18n="lang.en"></option>
+            </select>
+          </label>
+          <label class="field-inline">
+            <span data-i18n="theme.label"></span>
+            <select id="theme-select">
+              <option value="system" data-i18n="theme.system"></option>
+              <option value="light" data-i18n="theme.light"></option>
+              <option value="dark" data-i18n="theme.dark"></option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel script-panel">
+          <div class="panel-head">
+            <h2 data-i18n="editor.heading"></h2>
+            <div class="row-actions">
+              <button id="import-btn" class="btn btn-ghost" type="button" data-i18n="editor.import"></button>
+              <input id="file-input" type="file" accept=".txt,.md,text/plain,text/markdown" hidden />
+              <button id="clear-btn" class="btn btn-ghost" type="button" data-i18n="editor.clear"></button>
+            </div>
+          </div>
+          <textarea id="script-text" spellcheck="false" data-i18n-placeholder="editor.placeholder"></textarea>
+          <div class="panel-foot">
+            <span id="char-count"></span>
+            <span id="visual-line-count"></span>
+            <span id="file-hint"></span>
+          </div>
+        </section>
+
+        <section class="panel settings-panel">
+          <div class="panel-head">
+            <h2 data-i18n="settings.heading"></h2>
+            <span id="height-note" class="muted small"></span>
+          </div>
+          <div class="settings-scroll">
+            <fieldset class="group">
+              <legend data-i18n="group.layout"></legend>
+              <div class="control">
+                <div class="control-label">
+                  <label for="visible-lines" data-i18n="settings.visibleLines"></label>
+                  <output id="visible-lines-out"></output>
+                </div>
+                <input id="visible-lines" type="range" min="1" max="15" step="1" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="focus-row" data-i18n="settings.focusRow"></label>
+                  <output id="focus-row-out"></output>
+                </div>
+                <input id="focus-row" type="range" min="1" max="15" step="1" />
+                <p class="hint" data-i18n="settings.focusRowHint"></p>
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="width" data-i18n="settings.width"></label>
+                  <output id="width-out"></output>
+                </div>
+                <input id="width" type="range" min="200" max="3840" step="10" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="opacity" data-i18n="settings.opacity"></label>
+                  <output id="opacity-out"></output>
+                </div>
+                <input id="opacity" type="range" min="10" max="100" step="1" />
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="group.type"></legend>
+              <div class="control">
+                <div class="control-label">
+                  <label for="font-size" data-i18n="settings.fontSize"></label>
+                  <output id="font-size-out"></output>
+                </div>
+                <input id="font-size" type="range" min="12" max="160" step="1" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="line-height" data-i18n="settings.lineHeight"></label>
+                  <output id="line-height-out"></output>
+                </div>
+                <input id="line-height" type="range" min="1" max="2.5" step="0.05" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="font-family" data-i18n="settings.fontFamily"></label>
+                  <label class="small muted" for="font-preset" data-i18n="settings.fontPreset"></label>
+                </div>
+                <div class="font-row">
+                  <select id="font-preset"></select>
+                  <input id="font-family" type="text" spellcheck="false" autocomplete="off" />
+                </div>
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="text-color" data-i18n="settings.textColor"></label>
+                  <span id="text-color-out" class="mono muted"></span>
+                </div>
+                <input id="text-color" type="color" value="#ffffff" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="outline-strength" data-i18n="settings.outline"></label>
+                  <output id="outline-strength-out"></output>
+                </div>
+                <input id="outline-strength" type="range" min="0" max="100" step="1" />
+              </div>
+              <label class="check">
+                <input id="mirror" type="checkbox" />
+                <span data-i18n="settings.mirror"></span>
+              </label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="group.layers"></legend>
+              <p class="hint" data-i18n="layers.hint"></p>
+              <div class="control">
+                <div class="control-label">
+                  <label for="layer-current" data-i18n="layers.current"></label>
+                  <output id="layer-current-out"></output>
+                </div>
+                <input id="layer-current" type="range" min="0" max="100" step="1" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="layer-next" data-i18n="layers.next"></label>
+                  <output id="layer-next-out"></output>
+                </div>
+                <input id="layer-next" type="range" min="0" max="100" step="1" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="layer-upcoming" data-i18n="layers.upcoming"></label>
+                  <output id="layer-upcoming-out"></output>
+                </div>
+                <input id="layer-upcoming" type="range" min="0" max="100" step="1" />
+              </div>
+              <div class="control">
+                <div class="control-label">
+                  <label for="layer-past" data-i18n="layers.past"></label>
+                  <output id="layer-past-out"></output>
+                </div>
+                <input id="layer-past" type="range" min="0" max="100" step="1" />
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="group.scroll"></legend>
+              <div class="control">
+                <div class="control-label">
+                  <label for="speed" data-i18n="speed.label"></label>
+                  <span><output id="speed-out"></output> <span data-i18n="speed.lpm"></span></span>
+                </div>
+                <input id="speed" type="range" min="0" max="600" step="1" />
+                <div class="row-between">
+                  <span class="hint" id="speed-lps"></span>
+                  <span class="hint" data-i18n="speed.range"></span>
+                </div>
+              </div>
+              <label class="check">
+                <input id="loop" type="checkbox" />
+                <span data-i18n="settings.loop"></span>
+              </label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-i18n="group.shortcuts"></legend>
+              <p class="hint" id="shortcut-hint"></p>
+              <ul id="shortcut-list" class="shortcut-list"></ul>
+            </fieldset>
+          </div>
+        </section>
+      </main>
+
+      <footer class="transport">
+        <div class="transport-row">
+          <div class="transport-buttons">
+            <button id="play-btn" class="btn btn-primary" type="button"></button>
+            <button id="reset-btn" class="btn" type="button" data-i18n="transport.reset"></button>
+          </div>
+          <div class="progress-wrap">
+            <div class="control-label">
+              <label for="progress" data-i18n="transport.progress"></label>
+              <span id="progress-info" class="mono"></span>
+            </div>
+            <input id="progress" type="range" min="0" max="1000" step="1" value="0" />
+          </div>
+          <div class="speed-wrap">
+            <div class="control-label">
+              <label for="speed-number" data-i18n="speed.label"></label>
+              <span id="speed-lps-inline" class="muted small"></span>
+            </div>
+            <div class="speed-row">
+              <input id="speed-number" type="number" min="0" max="600" step="1" />
+              <span class="muted small" data-i18n="speed.lpm"></span>
+            </div>
+          </div>
+          <div class="transport-buttons">
+            <button id="lock-btn" class="btn" type="button"></button>
+          </div>
+        </div>
+        <div class="transport-foot">
+          <span id="status-text" class="status"></span>
+          <span id="lock-hint" class="muted small"></span>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
