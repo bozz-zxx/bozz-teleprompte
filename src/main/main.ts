@@ -271,6 +271,12 @@ function applyOverlayGeometry(force = false): void {
   }
 }
 
+function overlayContentSize(workArea: { width: number }): { width: number; height: number } {
+  const maxWidth = Math.max(LIMITS.width.min, Math.min(LIMITS.width.max, workArea.width));
+  const width = Math.min(Math.max(settings.width, LIMITS.width.min), maxWidth);
+  return { width, height: overlayHeight(settings) };
+}
+
 function applyLockState(): void {
   if (!isAlive(overlayWindow)) return;
   // While locked the window is click-through, except while the pointer is over
@@ -573,8 +579,9 @@ function registerIpcHandlers(): void {
     const y = typeof rawY === 'number' && Number.isFinite(rawY) ? rawY : bounds.y;
     const targetRect = { x: Math.round(x), y: Math.round(y), width: bounds.width, height: bounds.height };
     const workArea = screen.getDisplayMatching(targetRect).workArea;
-    const next = clampOverlayPosition({ x, y }, { width: bounds.width, height: bounds.height }, workArea);
-    overlayWindow.setPosition(next.x, next.y, false);
+    const size = overlayContentSize(workArea);
+    const next = clampOverlayPosition({ x, y }, size, workArea);
+    overlayWindow.setBounds({ x: next.x, y: next.y, width: size.width, height: size.height }, false);
   });
 
   ipcMain.handle('overlay:move-end', (_event, rawX: unknown, rawY: unknown) => {
@@ -584,8 +591,9 @@ function registerIpcHandlers(): void {
     const y = typeof rawY === 'number' && Number.isFinite(rawY) ? rawY : bounds.y;
     const targetRect = { x: Math.round(x), y: Math.round(y), width: bounds.width, height: bounds.height };
     const workArea = screen.getDisplayMatching(targetRect).workArea;
-    const next = clampOverlayPosition({ x, y }, { width: bounds.width, height: bounds.height }, workArea);
-    overlayWindow.setPosition(next.x, next.y, false);
+    const size = overlayContentSize(workArea);
+    const next = clampOverlayPosition({ x, y }, size, workArea);
+    overlayWindow.setBounds({ x: next.x, y: next.y, width: size.width, height: size.height }, false);
     updateSettings({ overlayX: next.x, overlayY: next.y });
   });
 
@@ -597,10 +605,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('overlay:reset-position', () => {
     if (!isAlive(overlayWindow)) return;
-    const content = overlayWindow.getContentBounds();
     const workArea = screen.getPrimaryDisplay().workArea;
-    const position = defaultOverlayPosition(workArea, { width: content.width, height: content.height });
-    overlayWindow.setPosition(position.x, position.y, false);
+    const size = overlayContentSize(workArea);
+    const position = defaultOverlayPosition(workArea, size);
+    overlayWindow.setBounds({ x: position.x, y: position.y, width: size.width, height: size.height }, false);
     updateSettings({ overlayX: null, overlayY: null });
   });
 

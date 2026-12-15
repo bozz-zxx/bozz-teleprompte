@@ -193,6 +193,8 @@ function rebuildLines(): void {
   applyStyles();
   rebuildDom();
   needsRedraw = true;
+  // Draw synchronously so freshly rebuilt lines (opacity 0) never show as a blank frame.
+  draw();
 }
 
 function draw(): void {
