@@ -77,8 +77,9 @@ const zh = {
   'transport.lineInfo': '第 {line} / {total} 视觉行',
   'transport.lock': '锁定穿透',
   'transport.unlock': '解锁（可拖动）',
-  'transport.lockedHint': '鼠标穿透已开启：点击会落到后面的应用。',
+  'transport.lockedHint': '鼠标穿透已开启：点击会落到后面的应用；悬停左上角把手可拖动窗口。',
   'transport.unlockedHint': '已解锁：拖动提词窗口移动，拖右边缘调整宽度。',
+  'transport.resetPosition': '重置提词窗口位置',
   'transport.playShortcut': '播放/暂停',
   'transport.lockShortcut': '锁定切换',
 
@@ -172,8 +173,9 @@ const en: Record<MessageKey, string> = {
   'transport.lineInfo': 'Line {line} / {total} visual',
   'transport.lock': 'Lock click-through',
   'transport.unlock': 'Unlock (drag & resize)',
-  'transport.lockedHint': 'Click-through is on: clicks reach the app behind the overlay.',
+  'transport.lockedHint': 'Click-through is on: clicks reach the app behind the overlay; hover the top-left grip to drag it.',
   'transport.unlockedHint': 'Unlocked: drag the overlay to move it, drag its right edge to resize.',
+  'transport.resetPosition': 'Reset overlay position',
   'transport.playShortcut': 'Play/Pause',
   'transport.lockShortcut': 'Lock toggle',
 

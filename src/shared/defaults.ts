@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS: Settings = {
   opacity: 1,
   mirrorHorizontal: false,
   loop: false,
+  overlayX: null,
+  overlayY: null,
   currentOpacity: 1,
   nextOpacity: 0.5,
   upcomingOpacity: 0.25,

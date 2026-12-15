@@ -78,6 +78,7 @@ const progressInfo = byId<HTMLSpanElement>('progress-info');
 const speedNumberEl = byId<HTMLInputElement>('speed-number');
 const speedLpsInline = byId<HTMLSpanElement>('speed-lps-inline');
 const lockBtn = byId<HTMLButtonElement>('lock-btn');
+const resetPositionBtn = byId<HTMLButtonElement>('reset-position-btn');
 const statusText = byId<HTMLSpanElement>('status-text');
 const lockHint = byId<HTMLSpanElement>('lock-hint');
 
@@ -595,6 +596,9 @@ function bindEvents(): void {
   });
   lockBtn.addEventListener('click', () => {
     void api.setLocked(!(appState?.locked ?? true));
+  });
+  resetPositionBtn.addEventListener('click', () => {
+    void api.resetOverlayPosition().catch((error) => console.error('[control] reset position failed:', error));
   });
 
   // Progress bar: local preview while dragging, seek throttled per animation frame.

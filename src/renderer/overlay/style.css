@@ -98,3 +98,50 @@ body.unlocked #drag-layer,
 body.unlocked #resize-handle {
   display: block;
 }
+
+/* Locked-mode drag grip at the top-left corner. Fully transparent container;
+   only three tiny dots fade in while the pointer is near / on the grip. */
+#grip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 24px;
+  z-index: 20;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  background: transparent !important;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  cursor: grab;
+  touch-action: none;
+}
+
+body.locked #grip {
+  display: flex;
+}
+
+body.grip-hover #grip,
+body.grip-dragging #grip,
+body.dragging #grip {
+  opacity: 1;
+}
+
+body.grip-dragging #grip {
+  cursor: grabbing;
+}
+
+#grip span {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}

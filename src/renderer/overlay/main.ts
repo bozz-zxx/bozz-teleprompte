@@ -19,9 +19,14 @@ const viewport = document.getElementById('text-viewport') as HTMLDivElement;
 const linesLayer = document.getElementById('lines-layer') as HTMLDivElement;
 const resizeHandle = document.getElementById('resize-handle') as HTMLDivElement;
 const dragLayer = document.getElementById('drag-layer') as HTMLDivElement;
+const grip = document.getElementById('grip') as HTMLDivElement;
 
 let settings: Settings | null = null;
 let locked = true;
+
+let gripRect = { left: 0, top: 0, right: 56, bottom: 24 };
+let gripVisible = false;
+let overlayInteractive = false;
 
 /** Visual-line coordinate currently placed on the focus row (overlay owns this while running). */
 let position = 0;
@@ -47,9 +52,50 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function refreshGripRect(): void {
+  const rect = grip.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    gripRect = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  }
+}
+
 function applyLockClass(): void {
   document.body.classList.toggle('unlocked', !locked);
   document.body.classList.toggle('locked', locked);
+  if (locked) refreshGripRect();
+}
+
+function isPointInGrip(x: number, y: number): boolean {
+  return x >= gripRect.left && x <= gripRect.right && y >= gripRect.top && y <= gripRect.bottom;
+}
+
+function isPointNearGrip(x: number, y: number): boolean {
+  return (
+    x >= gripRect.left &&
+    x <= gripRect.right + 40 &&
+    y >= gripRect.top &&
+    y <= gripRect.bottom + 16
+  );
+}
+
+function setGripVisible(visible: boolean): void {
+  if (gripVisible === visible) return;
+  gripVisible = visible;
+  document.body.classList.toggle('grip-hover', visible);
+}
+
+function setOverlayInteractive(next: boolean): void {
+  if (overlayInteractive === next) return;
+  overlayInteractive = next;
+  void api.setOverlayInteractive(next).catch((error) => {
+    console.error('[overlay] setOverlayInteractive failed:', error);
+  });
+}
+
+function resetGripInteraction(): void {
+  setGripVisible(false);
+  document.body.classList.remove('grip-hover', 'grip-dragging');
+  setOverlayInteractive(false);
 }
 
 function buildTextShadow(strengthRaw: number): string {
@@ -350,15 +396,18 @@ resizeHandle.addEventListener('pointercancel', (event) => {
 });
 
 // ---------------------------------------------------------------------------
-// Move by dragging anywhere on the overlay (only while unlocked)
+// Move: unlocked = drag anywhere; locked = drag only via the top-left grip
 // ---------------------------------------------------------------------------
 
 let moving = false;
+let moveSource: 'drag-layer' | 'grip' | null = null;
+let moveTarget: HTMLElement | null = null;
 let moveStartScreenX = 0;
 let moveStartScreenY = 0;
 let moveStartWindowX = 0;
 let moveStartWindowY = 0;
 let pendingMove: { x: number; y: number } | null = null;
+let lastMoveTarget: { x: number; y: number } | null = null;
 let moveRaf = 0;
 
 function flushPendingMove(): void {
@@ -369,27 +418,33 @@ function flushPendingMove(): void {
   if (pendingMove !== null) {
     const target = pendingMove;
     pendingMove = null;
-    void api.moveOverlay(target.x, target.y);
+    lastMoveTarget = target;
+    void api.moveOverlay(target.x, target.y).catch((error) => {
+      console.error('[overlay] moveOverlay failed:', error);
+    });
   }
 }
 
-dragLayer.addEventListener('pointerdown', (event) => {
-  if (locked || event.button !== 0) return;
-  event.preventDefault();
+function beginMove(event: PointerEvent, target: HTMLElement, source: 'drag-layer' | 'grip'): void {
+  if (moving) return;
   moving = true;
+  moveSource = source;
+  moveTarget = target;
   moveStartScreenX = event.screenX;
   moveStartScreenY = event.screenY;
   moveStartWindowX = window.screenX;
   moveStartWindowY = window.screenY;
+  lastMoveTarget = null;
   document.body.classList.add('dragging');
+  if (source === 'grip') document.body.classList.add('grip-dragging');
   try {
-    dragLayer.setPointerCapture(event.pointerId);
+    target.setPointerCapture(event.pointerId);
   } catch {
     // ignore capture failures
   }
-});
+}
 
-dragLayer.addEventListener('pointermove', (event) => {
+function handleMovePointerMove(event: PointerEvent): void {
   if (!moving) return;
   pendingMove = {
     x: moveStartWindowX + (event.screenX - moveStartScreenX),
@@ -401,35 +456,97 @@ dragLayer.addEventListener('pointermove', (event) => {
       flushPendingMove();
     });
   }
-});
+}
 
-function endMove(event: PointerEvent): void {
+function endMove(event: PointerEvent, canceled: boolean): void {
   if (!moving) return;
+  const source = moveSource;
+  const target = moveTarget;
   moving = false;
+  moveSource = null;
+  moveTarget = null;
   document.body.classList.remove('dragging');
-  pendingMove = {
-    x: moveStartWindowX + (event.screenX - moveStartScreenX),
-    y: moveStartWindowY + (event.screenY - moveStartScreenY),
-  };
+  if (source === 'grip') document.body.classList.remove('grip-dragging');
+
+  if (canceled) {
+    pendingMove = null;
+  } else {
+    pendingMove = {
+      x: moveStartWindowX + (event.screenX - moveStartScreenX),
+      y: moveStartWindowY + (event.screenY - moveStartScreenY),
+    };
+  }
   flushPendingMove();
-  try {
-    dragLayer.releasePointerCapture(event.pointerId);
-  } catch {
-    // ignore
+
+  if (lastMoveTarget) {
+    const committed = lastMoveTarget;
+    void api.commitOverlayPosition(committed.x, committed.y).catch((error) => {
+      console.error('[overlay] commitOverlayPosition failed:', error);
+    });
+  }
+
+  if (target) {
+    try {
+      target.releasePointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
+  }
+
+  if (locked && source === 'grip') {
+    const inside = !canceled && isPointInGrip(event.clientX, event.clientY);
+    setGripVisible(inside);
+    setOverlayInteractive(inside);
   }
 }
 
-dragLayer.addEventListener('pointerup', endMove);
-dragLayer.addEventListener('pointercancel', (event) => {
-  moving = false;
-  document.body.classList.remove('dragging');
-  pendingMove = null;
-  flushPendingMove();
-  try {
-    dragLayer.releasePointerCapture(event.pointerId);
-  } catch {
-    // ignore
+dragLayer.addEventListener('pointerdown', (event) => {
+  if (locked || event.button !== 0) return;
+  event.preventDefault();
+  beginMove(event, dragLayer, 'drag-layer');
+});
+
+grip.addEventListener('pointerdown', (event) => {
+  if (!locked || event.button !== 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setGripVisible(true);
+  beginMove(event, grip, 'grip');
+});
+
+for (const target of [dragLayer, grip]) {
+  target.addEventListener('pointermove', handleMovePointerMove);
+  target.addEventListener('pointerup', (event) => endMove(event, false));
+  target.addEventListener('pointercancel', (event) => endMove(event, true));
+}
+
+// While locked the whole window is click-through (with forward: true), so only
+// forwarded mousemove events arrive here. Entering the grip rectangle asks the
+// main process to stop ignoring mouse events; leaving it restores click-through.
+window.addEventListener('mousemove', (event) => {
+  if (!locked) return;
+  const x = event.clientX;
+  const y = event.clientY;
+  if (moving && moveSource === 'grip') {
+    setGripVisible(true);
+    return;
   }
+  const inside = isPointInGrip(x, y);
+  setGripVisible(isPointNearGrip(x, y));
+  setOverlayInteractive(inside);
+});
+
+function handlePointerLeaveWindow(): void {
+  if (!locked) return;
+  if (moving && moveSource === 'grip') return;
+  setGripVisible(false);
+  setOverlayInteractive(false);
+}
+
+window.addEventListener('mouseleave', handlePointerLeaveWindow);
+document.documentElement.addEventListener('mouseleave', handlePointerLeaveWindow);
+window.addEventListener('mouseout', (event) => {
+  if (!event.relatedTarget) handlePointerLeaveWindow();
 });
 
 // ---------------------------------------------------------------------------
@@ -441,6 +558,7 @@ window.addEventListener('resize', () => {
   if (resizeRaf) return;
   resizeRaf = requestAnimationFrame(() => {
     resizeRaf = 0;
+    refreshGripRect();
     if (!settings) return;
     rebuildLines();
     sendStatus(true);
@@ -461,10 +579,13 @@ api.onState((state: AppState) => {
   if (locked) {
     dragging = false;
     pendingWidth = null;
-    moving = false;
-    pendingMove = null;
-    document.body.classList.remove('dragging');
   }
+  moving = false;
+  moveSource = null;
+  moveTarget = null;
+  pendingMove = null;
+  document.body.classList.remove('dragging');
+  resetGripInteraction();
   applyLockClass();
 });
 
@@ -476,6 +597,7 @@ async function init(): Promise<void> {
     settings = initialSettings;
     locked = initialState.locked;
     applyLockClass();
+    refreshGripRect();
     rebuildLines();
     draw();
     sendStatus(true);

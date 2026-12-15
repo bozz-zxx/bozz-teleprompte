@@ -11,7 +11,7 @@ Bilingual README: [中文](#中文) · [English](#english)
 ### 功能特性
 
 - **完全透明的提词窗口**：`transparent: true`、无边框、`#00000000` 背景、无阴影、始终置顶（`screen-saver` 层级，macOS 全屏/所有桌面可见）、不占任务栏。文字使用描边与柔和 `text-shadow` 保证可读，不依赖任何底色或遮罩。
-- **鼠标穿透锁定**：提词窗口默认处于穿透锁定状态，点击直接落到后面的应用。解锁后可拖动整个窗口移动位置、拖动右边缘实时调整宽度；可通过控制窗口按钮、系统托盘或全局快捷键随时切换，不会锁死。
+- **鼠标穿透锁定与拖动**：提词窗口默认处于穿透锁定状态，点击直接落到后面的应用。锁定时把鼠标移到窗口左上角，会淡入一个黑白三点拖动把手（其余区域仍完全穿透）；在把手上按住即可拖动窗口，松开后位置保存到设置。解锁后可拖动整个窗口移动位置、拖动右边缘实时调整宽度；可通过控制窗口按钮、系统托盘或全局快捷键随时切换，不会锁死。控制窗口提供「重置提词窗口位置」按钮，一键回到主屏幕顶部居中。
 - **两个窗口**：
   - 提词窗口：只渲染滚动文字，透明、无边框、默认穿透。
   - 控制窗口：文稿编辑、导入 `.txt` / `.md`（按纯文本读取）、全部参数设置、播放/暂停/重置、速度与进度控制；所有更改实时同步到提词窗口。
@@ -86,7 +86,7 @@ npm run clean      # 删除 dist/
   - 全局快捷键若被其他程序占用会注册失败（不影响其余功能）。
   - 自动换行用 canvas `measureText` 测量，字体连字/字距与 DOM 渲染可能有极小差异；Emoji 与复杂文字按近似宽度折行。
   - 仅保存配置（文稿与参数），不保存滚动位置与播放状态；重启后回到开头。
-  - 提词窗口启动时显示在主显示器上方居中位置，拖动时限制在当前显示器工作区内；不支持同时打开多个提词窗口。
+  - 提词窗口位置（拖动结束后）会持久化到 `settings.json`，启动时恢复到最后位置；若保存位置所在的显示器已不存在，则回退到主显示器顶部居中。拖动时窗口被限制在当前显示器工作区内；控制窗口的「重置提词窗口位置」按钮可随时回到顶部居中。不支持同时打开多个提词窗口。
   - 安装包未做代码签名，也没有自动更新功能。
 
 ### 项目结构
@@ -123,7 +123,7 @@ assets/ build/          # 托盘图标、应用图标
 ### Features
 
 - **Fully transparent overlay window**: `transparent: true`, frameless, `#00000000` background, no shadow, always on top at the `screen-saver` level (also visible on all workspaces / full-screen apps on macOS), skipped from the taskbar. Text readability comes from an outline and soft `text-shadow` only — no background plate, gradient or border fill anywhere.
-- **Click-through lock**: the overlay starts locked and click-through, so clicks reach the app behind it. Unlock it to drag the overlay anywhere or drag its right edge to resize the width. Toggle it from the control window, the tray menu or a global shortcut, so it can never get stuck.
+- **Click-through lock & dragging**: the overlay starts locked and click-through, so clicks reach the app behind it. While locked, hover the top-left corner of the overlay to fade in a minimal black/white three-dot drag grip (the rest of the window stays fully click-through); press and drag the grip to move the overlay, and its position is persisted on release. Unlocked, drag anywhere on the overlay to move it or drag its right edge to resize. Toggle the lock from the control window, the tray menu or a global shortcut, so it can never get stuck. The control window also has a "Reset overlay position" button to return to top-centre.
 - **Two windows**:
   - Overlay: only renders the scrolling script, transparent and frameless, click-through by default.
   - Control window: edit/import scripts (`.txt` / `.md`, read as plain text), configure every parameter, play/pause/reset, adjust speed and scrub the progress bar. Every change is synced live to the overlay.
@@ -198,7 +198,7 @@ No bundler is used: the main process, preload and shared modules compile via `ts
   - A global shortcut can fail to register if another app already owns it; all other functionality keeps working.
   - Auto-wrap measures with canvas `measureText`; ligatures/kerning may differ slightly from DOM rendering and emoji/complex scripts use approximate widths.
   - Only configuration (script + settings) is persisted; scroll position and playing state are not.
-  - The overlay opens near the top-centre of the primary display and is clamped to the work area of its current display while dragging; only one overlay is supported.
+  - The overlay position is persisted after dragging and restored on startup; if the saved position lies on a display that no longer exists, it falls back to the default top-centre of the primary display. While dragging the overlay is clamped to the current display's work area; the control window's "Reset overlay position" button returns it to top-centre. Only one overlay is supported.
   - Installers are not code-signed and there is no auto-update.
 
 ### Project layout

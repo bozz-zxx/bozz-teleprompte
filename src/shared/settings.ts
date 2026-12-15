@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from './defaults.js';
+import { parseOverlayPosition } from './position.js';
 import type { LocaleSetting, Settings, ThemeSetting } from './types.js';
 
 export const LIMITS = {
@@ -94,6 +95,26 @@ export function mergeSettings(input: unknown, base: Settings = DEFAULT_SETTINGS)
   const focusRowRaw = normalizeInt(pick('focusRow'), base.focusRow, LIMITS.focusRow.min, LIMITS.focusRow.max);
   const focusRow = Math.min(focusRowRaw, visibleLines);
 
+  // Persisted overlay position: null means "use the default position". A pair is
+  // accepted only when both coordinates are valid finite numbers.
+  let overlayX = base.overlayX;
+  let overlayY = base.overlayY;
+  const hasOverlayPosition = ('overlayX' in raw && raw.overlayX !== undefined) || ('overlayY' in raw && raw.overlayY !== undefined);
+  if (hasOverlayPosition) {
+    const rawX = 'overlayX' in raw && raw.overlayX !== undefined ? raw.overlayX : base.overlayX;
+    const rawY = 'overlayY' in raw && raw.overlayY !== undefined ? raw.overlayY : base.overlayY;
+    if (rawX === null && rawY === null) {
+      overlayX = null;
+      overlayY = null;
+    } else {
+      const parsed = parseOverlayPosition(rawX, rawY);
+      if (parsed) {
+        overlayX = parsed.x;
+        overlayY = parsed.y;
+      }
+    }
+  }
+
   return {
     text: normalizeText(pick('text'), base.text),
     visibleLines,
@@ -118,6 +139,8 @@ export function mergeSettings(input: unknown, base: Settings = DEFAULT_SETTINGS)
     opacity: normalizeNumber(pick('opacity'), base.opacity, LIMITS.opacity.min, LIMITS.opacity.max),
     mirrorHorizontal: normalizeBoolean(pick('mirrorHorizontal'), base.mirrorHorizontal),
     loop: normalizeBoolean(pick('loop'), base.loop),
+    overlayX,
+    overlayY,
     currentOpacity: normalizeNumber(
       pick('currentOpacity'),
       base.currentOpacity,

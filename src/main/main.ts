@@ -12,6 +12,12 @@ import {
 import path from 'node:path';
 import { translate, resolveSystemLocale, type MessageKey } from '../shared/i18n.js';
 import { SHORTCUTS } from '../shared/shortcuts.js';
+import {
+  clampOverlayPosition,
+  defaultOverlayPosition,
+  resolveOverlayPosition,
+  type DisplayGeometry,
+} from '../shared/position.js';
 import { LIMITS, mergeSettings, overlayHeight } from '../shared/settings.js';
 import {
   adjustSpeed,
@@ -38,6 +44,8 @@ const APP_NAME = 'Bozz Teleprompter';
 let settingsStore: SettingsStore | null = null;
 let settings: Settings;
 let locked = true;
+/** True only while the pointer is over the locked-mode drag grip. */
+let overlayPointerActive = false;
 let overlayVisible = true;
 let overlayReady = false;
 let isQuitting = false;
@@ -131,6 +139,15 @@ function sanitizeOverlayStatus(input: unknown): OverlayStatus {
 // Overlay window
 // ---------------------------------------------------------------------------
 
+function getDisplayGeometries(): DisplayGeometry[] {
+  return screen.getAllDisplays().map((display) => ({ bounds: display.bounds, workArea: display.workArea }));
+}
+
+function storedOverlayPosition(): { x: number; y: number } | null {
+  if (settings.overlayX === null || settings.overlayY === null) return null;
+  return { x: settings.overlayX, y: settings.overlayY };
+}
+
 function createOverlayWindow(): void {
   const workArea = screen.getPrimaryDisplay().workArea;
   const width = Math.min(
@@ -138,8 +155,14 @@ function createOverlayWindow(): void {
     Math.max(LIMITS.width.min, Math.min(LIMITS.width.max, workArea.width)),
   );
   const height = overlayHeight(settings);
-  const x = Math.round(workArea.x + (workArea.width - width) / 2);
-  const y = Math.round(workArea.y + Math.min(96, Math.max(24, workArea.height * 0.1)));
+  const position = resolveOverlayPosition(
+    storedOverlayPosition(),
+    { width, height },
+    getDisplayGeometries(),
+    workArea,
+  );
+  const x = position.x;
+  const y = position.y;
 
   overlayWindow = new BrowserWindow({
     x,
@@ -206,6 +229,7 @@ function createOverlayWindow(): void {
   overlayWindow.on('closed', () => {
     overlayWindow = null;
     overlayReady = false;
+    overlayPointerActive = false;
   });
 
   void overlayWindow.loadFile(path.join(RENDERER_ROOT, 'overlay', 'index.html'));
@@ -222,10 +246,13 @@ function applyOverlayGeometry(force = false): void {
   const height = overlayHeight(settings);
   if (!force && currentContent.width === width && currentContent.height === height) return;
 
-  const maxX = workArea.x + Math.max(0, workArea.width - width);
-  const maxY = workArea.y + Math.max(0, workArea.height - height);
-  const x = Math.min(Math.max(currentContent.x, workArea.x), maxX);
-  const y = Math.min(Math.max(currentContent.y, workArea.y), maxY);
+  const clamped = clampOverlayPosition(
+    { x: currentContent.x, y: currentContent.y },
+    { width, height },
+    workArea,
+  );
+  const x = clamped.x;
+  const y = clamped.y;
 
   // On HiDPI displays Windows rounds window size to physical pixels, so the
   // resulting content box can be a few pixels off. Correct it once or twice so
@@ -246,11 +273,15 @@ function applyOverlayGeometry(force = false): void {
 
 function applyLockState(): void {
   if (!isAlive(overlayWindow)) return;
+  // While locked the window is click-through, except while the pointer is over
+  // the tiny drag grip (then only that area becomes interactive).
+  const ignore = locked && !overlayPointerActive;
   try {
-    overlayWindow.setIgnoreMouseEvents(locked, { forward: true });
+    if (ignore) overlayWindow.setIgnoreMouseEvents(true, { forward: true });
+    else overlayWindow.setIgnoreMouseEvents(false);
   } catch {
     try {
-      overlayWindow.setIgnoreMouseEvents(locked);
+      overlayWindow.setIgnoreMouseEvents(ignore);
     } catch (error) {
       console.warn('[overlay] setIgnoreMouseEvents failed:', error);
     }
@@ -262,12 +293,20 @@ function applyLockState(): void {
   }
 }
 
+function setOverlayPointerActive(active: boolean): void {
+  const next = active && locked;
+  if (overlayPointerActive === next) return;
+  overlayPointerActive = next;
+  applyLockState();
+}
+
 function setLocked(value: boolean): void {
   if (locked === value) {
     applyLockState();
     return;
   }
   locked = value;
+  overlayPointerActive = false;
   applyLockState();
   broadcastState();
   updateTray();
@@ -281,6 +320,7 @@ function setOverlayVisible(value: boolean): void {
       overlayWindow.showInactive();
       applyLockState();
     } else {
+      overlayPointerActive = false;
       overlayWindow.hide();
     }
   }
@@ -528,15 +568,40 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('overlay:move', (_event, rawX: unknown, rawY: unknown) => {
     if (!isAlive(overlayWindow)) return;
-    const x = typeof rawX === 'number' && Number.isFinite(rawX) ? rawX : overlayWindow.getBounds().x;
-    const y = typeof rawY === 'number' && Number.isFinite(rawY) ? rawY : overlayWindow.getBounds().y;
     const bounds = overlayWindow.getBounds();
-    const workArea = screen.getDisplayMatching(bounds).workArea;
-    const maxX = workArea.x + Math.max(0, workArea.width - bounds.width);
-    const maxY = workArea.y + Math.max(0, workArea.height - bounds.height);
-    const nextX = Math.round(Math.min(Math.max(x, workArea.x), maxX));
-    const nextY = Math.round(Math.min(Math.max(y, workArea.y), maxY));
-    overlayWindow.setPosition(nextX, nextY, false);
+    const x = typeof rawX === 'number' && Number.isFinite(rawX) ? rawX : bounds.x;
+    const y = typeof rawY === 'number' && Number.isFinite(rawY) ? rawY : bounds.y;
+    const targetRect = { x: Math.round(x), y: Math.round(y), width: bounds.width, height: bounds.height };
+    const workArea = screen.getDisplayMatching(targetRect).workArea;
+    const next = clampOverlayPosition({ x, y }, { width: bounds.width, height: bounds.height }, workArea);
+    overlayWindow.setPosition(next.x, next.y, false);
+  });
+
+  ipcMain.handle('overlay:move-end', (_event, rawX: unknown, rawY: unknown) => {
+    if (!isAlive(overlayWindow)) return;
+    const bounds = overlayWindow.getBounds();
+    const x = typeof rawX === 'number' && Number.isFinite(rawX) ? rawX : bounds.x;
+    const y = typeof rawY === 'number' && Number.isFinite(rawY) ? rawY : bounds.y;
+    const targetRect = { x: Math.round(x), y: Math.round(y), width: bounds.width, height: bounds.height };
+    const workArea = screen.getDisplayMatching(targetRect).workArea;
+    const next = clampOverlayPosition({ x, y }, { width: bounds.width, height: bounds.height }, workArea);
+    overlayWindow.setPosition(next.x, next.y, false);
+    updateSettings({ overlayX: next.x, overlayY: next.y });
+  });
+
+  ipcMain.handle('overlay:set-interactive', (event, value: unknown) => {
+    if (!isAlive(overlayWindow)) return;
+    if (event.sender !== overlayWindow.webContents) return;
+    setOverlayPointerActive(value === true);
+  });
+
+  ipcMain.handle('overlay:reset-position', () => {
+    if (!isAlive(overlayWindow)) return;
+    const content = overlayWindow.getContentBounds();
+    const workArea = screen.getPrimaryDisplay().workArea;
+    const position = defaultOverlayPosition(workArea, { width: content.width, height: content.height });
+    overlayWindow.setPosition(position.x, position.y, false);
+    updateSettings({ overlayX: null, overlayY: null });
   });
 
   ipcMain.on('overlay:status', (event, payload: unknown) => {

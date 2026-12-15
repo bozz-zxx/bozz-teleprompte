@@ -11,6 +11,9 @@ export interface TeleprompterApi {
   setLocked(locked: boolean): Promise<void>;
   setOverlayWidth(width: number): Promise<Settings>;
   moveOverlay(x: number, y: number): Promise<void>;
+  commitOverlayPosition(x: number, y: number): Promise<void>;
+  setOverlayInteractive(interactive: boolean): Promise<void>;
+  resetOverlayPosition(): Promise<void>;
   reportOverlayStatus(status: OverlayStatus): void;
 }
 

@@ -23,6 +23,11 @@ const api: TeleprompterApi = {
   setLocked: (locked: boolean) => ipcRenderer.invoke('overlay:set-locked', locked) as Promise<void>,
   setOverlayWidth: (width: number) => ipcRenderer.invoke('overlay:set-width', width) as Promise<Settings>,
   moveOverlay: (x: number, y: number) => ipcRenderer.invoke('overlay:move', x, y) as Promise<void>,
+  commitOverlayPosition: (x: number, y: number) =>
+    ipcRenderer.invoke('overlay:move-end', x, y) as Promise<void>,
+  setOverlayInteractive: (interactive: boolean) =>
+    ipcRenderer.invoke('overlay:set-interactive', interactive) as Promise<void>,
+  resetOverlayPosition: () => ipcRenderer.invoke('overlay:reset-position') as Promise<void>,
   reportOverlayStatus: (status: OverlayStatus) => {
     ipcRenderer.send('overlay:status', status);
   },

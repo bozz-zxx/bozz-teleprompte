@@ -38,6 +38,9 @@ export interface Settings extends LayerOpacities {
   opacity: number;
   mirrorHorizontal: boolean;
   loop: boolean;
+  /** Persisted overlay window position (DIP), or null for the default top-centre. */
+  overlayX: number | null;
+  overlayY: number | null;
   locale: LocaleSetting;
   theme: ThemeSetting;
 }

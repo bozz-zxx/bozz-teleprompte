@@ -149,6 +149,36 @@ describe('parseSettings / mergeSettings', () => {
     expect(normalizeFontFamily('x'.repeat(500), 'fallback')).toHaveLength(LIMITS.fontFamilyLength);
   });
 
+  it('persists and validates the overlay position pair', () => {
+    const defaults = parseSettings(undefined);
+    expect(defaults.overlayX).toBeNull();
+    expect(defaults.overlayY).toBeNull();
+
+    const stored = parseSettings({ overlayX: 120.6, overlayY: -40.2 });
+    expect(stored.overlayX).toBe(121);
+    expect(stored.overlayY).toBe(-40);
+
+    const preserved = mergeSettings({ text: 'keep me' }, stored);
+    expect(preserved.overlayX).toBe(121);
+    expect(preserved.overlayY).toBe(-40);
+
+    const reset = mergeSettings({ overlayX: null, overlayY: null }, stored);
+    expect(reset.overlayX).toBeNull();
+    expect(reset.overlayY).toBeNull();
+
+    const invalidTypes = mergeSettings({ overlayX: '10', overlayY: 20 }, stored);
+    expect(invalidTypes.overlayX).toBe(121);
+    expect(invalidTypes.overlayY).toBe(-40);
+
+    const invalidPair = parseSettings({ overlayX: 10, overlayY: Number.NaN });
+    expect(invalidPair.overlayX).toBeNull();
+    expect(invalidPair.overlayY).toBeNull();
+
+    const absurd = parseSettings({ overlayX: 999999, overlayY: 10 });
+    expect(absurd.overlayX).toBeNull();
+    expect(absurd.overlayY).toBeNull();
+  });
+
   it('validates locale and theme enums', () => {
     expect(mergeSettings({ locale: 'zh', theme: 'dark' })).toMatchObject({ locale: 'zh', theme: 'dark' });
     expect(mergeSettings({ locale: 'fr', theme: 'neon' })).toMatchObject({
