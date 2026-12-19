@@ -31,14 +31,14 @@ describe('parseSettings / mergeSettings', () => {
   });
 
   it('merges a partial update and preserves untouched fields', () => {
-    const base = mergeSettings({ text: 'hello', fontSize: 60, speedLpm: 200 });
-    const updated = mergeSettings({ speedLpm: 90, mirrorHorizontal: true }, base);
+    const base = mergeSettings({ text: 'hello', fontSize: 60, speedCpm: 240 });
+    const updated = mergeSettings({ speedCpm: 180, mirrorHorizontal: true }, base);
     expect(updated.text).toBe('hello');
     expect(updated.fontSize).toBe(60);
-    expect(updated.speedLpm).toBe(90);
+    expect(updated.speedCpm).toBe(180);
     expect(updated.mirrorHorizontal).toBe(true);
     expect(updated.visibleLines).toBe(base.visibleLines);
-    expect(base.speedLpm).toBe(200);
+    expect(base.speedCpm).toBe(240);
   });
 
   it('clamps visible lines and focus row into valid ranges', () => {
@@ -57,7 +57,7 @@ describe('parseSettings / mergeSettings', () => {
       fontSize: 1,
       lineHeight: 0.1,
       outlineStrength: -2,
-      speedLpm: -50,
+      speedCpm: -50,
       width: 10,
       opacity: 0,
       currentOpacity: -1,
@@ -68,7 +68,7 @@ describe('parseSettings / mergeSettings', () => {
     expect(low.fontSize).toBe(LIMITS.fontSize.min);
     expect(low.lineHeight).toBe(LIMITS.lineHeight.min);
     expect(low.outlineStrength).toBe(0);
-    expect(low.speedLpm).toBe(0);
+    expect(low.speedCpm).toBe(0);
     expect(low.width).toBe(LIMITS.width.min);
     expect(low.opacity).toBe(LIMITS.opacity.min);
     expect(low.currentOpacity).toBe(0);
@@ -80,7 +80,7 @@ describe('parseSettings / mergeSettings', () => {
       fontSize: 999,
       lineHeight: 9,
       outlineStrength: 5,
-      speedLpm: 9999,
+      speedCpm: 9999,
       width: 99999,
       opacity: 2,
       currentOpacity: 3,
@@ -91,7 +91,7 @@ describe('parseSettings / mergeSettings', () => {
     expect(high.fontSize).toBe(LIMITS.fontSize.max);
     expect(high.lineHeight).toBe(LIMITS.lineHeight.max);
     expect(high.outlineStrength).toBe(1);
-    expect(high.speedLpm).toBe(LIMITS.speedLpm.max);
+    expect(high.speedCpm).toBe(LIMITS.speedCpm.max);
     expect(high.width).toBe(LIMITS.width.max);
     expect(high.opacity).toBe(1);
     expect(high.currentOpacity).toBe(1);
@@ -101,11 +101,11 @@ describe('parseSettings / mergeSettings', () => {
   });
 
   it('falls back to the base value for wrong types, NaN and Infinity', () => {
-    const base = mergeSettings({ fontSize: 50, speedLpm: 80 });
+    const base = mergeSettings({ fontSize: 50, speedCpm: 180 });
     const result = mergeSettings(
       {
         fontSize: '80',
-        speedLpm: Number.NaN,
+        speedCpm: Number.NaN,
         width: Number.POSITIVE_INFINITY,
         visibleLines: null,
         mirrorHorizontal: 'true',
@@ -115,7 +115,7 @@ describe('parseSettings / mergeSettings', () => {
       base,
     );
     expect(result.fontSize).toBe(50);
-    expect(result.speedLpm).toBe(80);
+    expect(result.speedCpm).toBe(180);
     expect(result.width).toBe(base.width);
     expect(result.visibleLines).toBe(base.visibleLines);
     expect(result.mirrorHorizontal).toBe(base.mirrorHorizontal);
@@ -189,6 +189,12 @@ describe('parseSettings / mergeSettings', () => {
       locale: 'en',
       theme: 'light',
     });
+  });
+
+  it('falls back to default speedCpm when loading legacy speedLpm settings', () => {
+    const loaded = parseSettings({ speedLpm: 120, text: 'legacy' });
+    expect(loaded.speedCpm).toBe(DEFAULT_SETTINGS.speedCpm);
+    expect(loaded.text).toBe('legacy');
   });
 });
 

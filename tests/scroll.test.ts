@@ -1,38 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustSpeed,
+  charsPerSecond,
   clampOverlayWidth,
   computeFocusRowIndex,
   computeMaxScroll,
+  countScrollUnits,
   lineNumberFromPosition,
-  linesPerSecond,
   progressFromPosition,
-  SPEED_STEP_LPM,
+  SPEED_MAX_CPM,
+  SPEED_STEP_CPM,
   stepScroll,
 } from '../src/shared/scroll.js';
 
+describe('countScrollUnits', () => {
+  it('counts CJK characters individually and Latin/alphanumeric words as one unit', () => {
+    expect(countScrollUnits('')).toBe(0);
+    expect(countScrollUnits('   ...  ——  ')).toBe(0);
+    expect(countScrollUnits('你好，世界！')).toBe(4);
+    expect(countScrollUnits('Hello, world!')).toBe(2);
+    expect(countScrollUnits('欢迎使用 Bozz Teleprompter。')).toBe(6);
+    expect(countScrollUnits('2026年12月')).toBe(4);
+    expect(countScrollUnits('hello你好world')).toBe(4);
+    expect(countScrollUnits('こんにちは 세계')).toBe(7);
+  });
+});
+
 describe('speed conversion', () => {
-  it('converts lines per minute to lines per second', () => {
-    expect(linesPerSecond(0)).toBe(0);
-    expect(linesPerSecond(60)).toBe(1);
-    expect(linesPerSecond(120)).toBe(2);
-    expect(linesPerSecond(90)).toBe(1.5);
-    expect(linesPerSecond(600)).toBe(10);
+  it('converts units per minute to units per second', () => {
+    expect(charsPerSecond(0)).toBe(0);
+    expect(charsPerSecond(60)).toBe(1);
+    expect(charsPerSecond(120)).toBe(2);
+    expect(charsPerSecond(200)).toBeCloseTo(200 / 60, 10);
+    expect(charsPerSecond(1000)).toBeCloseTo(1000 / 60, 10);
   });
 
-  it('clamps speed to the supported 0-600 range', () => {
-    expect(linesPerSecond(-30)).toBe(0);
-    expect(linesPerSecond(900)).toBe(10);
-    expect(linesPerSecond(Number.NaN)).toBe(0);
+  it('clamps speed to the supported 0-1000 range', () => {
+    expect(charsPerSecond(-30)).toBe(0);
+    expect(charsPerSecond(2000)).toBeCloseTo(SPEED_MAX_CPM / 60, 10);
+    expect(charsPerSecond(Number.NaN)).toBe(0);
   });
 
-  it('adjusts speed in fixed 10 lpm steps and clamps', () => {
-    expect(SPEED_STEP_LPM).toBe(10);
-    expect(adjustSpeed(120)).toBe(130);
-    expect(adjustSpeed(120, -10)).toBe(110);
-    expect(adjustSpeed(595, 10)).toBe(600);
-    expect(adjustSpeed(5, -10)).toBe(0);
-    expect(adjustSpeed(Number.NaN, 10)).toBe(10);
+  it('adjusts speed in fixed 20 cpm steps and clamps', () => {
+    expect(SPEED_STEP_CPM).toBe(20);
+    expect(adjustSpeed(200)).toBe(220);
+    expect(adjustSpeed(200, -20)).toBe(180);
+    expect(adjustSpeed(990, 20)).toBe(1000);
+    expect(adjustSpeed(10, -20)).toBe(0);
+    expect(adjustSpeed(Number.NaN, 20)).toBe(20);
   });
 });
 
@@ -72,35 +87,82 @@ describe('scroll geometry', () => {
 });
 
 describe('stepScroll', () => {
-  it('advances smoothly by speed x delta time', () => {
-    const first = stepScroll({
+  it('scrolls short lines faster than long lines at a constant reading rate', () => {
+    // 120 units/min = 2 units/s. Line 0 has 2 units (1s), line 1 has 20 units (10s).
+    const weights = [2, 20, 10];
+    const shortLine = stepScroll({
       position: 0,
       deltaSeconds: 0.5,
-      speedLpm: 120,
-      maxPosition: 4,
+      speedCpm: 120,
+      maxPosition: 2,
       loop: false,
+      lineWeights: weights,
     });
-    expect(first.position).toBeCloseTo(1, 10);
-    expect(first.reachedEnd).toBe(false);
+    expect(shortLine.position).toBeCloseTo(0.5, 10);
+    expect(shortLine.reachedEnd).toBe(false);
 
-    const halfFrame = stepScroll({
-      position: 0,
-      deltaSeconds: 1 / 60,
-      speedLpm: 120,
-      maxPosition: 4,
+    const longLine = stepScroll({
+      position: 1,
+      deltaSeconds: 0.5,
+      speedCpm: 120,
+      maxPosition: 2,
       loop: false,
+      lineWeights: weights,
     });
-    expect(halfFrame.position).toBeCloseTo(2 / 60, 10);
+    expect(longLine.position).toBeCloseTo(1.05, 10);
+    expect(longLine.reachedEnd).toBe(false);
   });
 
-  it('accumulates fractional positions continuously over many frames', () => {
+  it('crosses line boundaries accurately and independently of frame rate', () => {
+    // 240 units/min = 4 units/s.
+    // Line 0: 2 units (0.5s), Line 1: 10 units (2.5s), Line 2: 4 units (1s).
+    const weights = [2, 10, 4, 4];
+    const singleStep = stepScroll({
+      position: 0,
+      deltaSeconds: 1.5, // 6 units: consumes line 0 (2) + 4/10 of line 1
+      speedCpm: 240,
+      maxPosition: 3,
+      loop: false,
+      lineWeights: weights,
+    });
+    expect(singleStep.position).toBeCloseTo(1.4, 10);
+
+    let position = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < 90; i += 1) {
+      position = stepScroll({
+        position,
+        deltaSeconds: dt,
+        speedCpm: 240,
+        maxPosition: 3,
+        loop: false,
+        lineWeights: weights,
+      }).position;
+    }
+    expect(position).toBeCloseTo(singleStep.position, 6);
+  });
+
+  it('glides over empty lines using a minimum weight of 1', () => {
+    const step = stepScroll({
+      position: 0,
+      deltaSeconds: 0.5, // at 120 units/min = 2 units/s -> 1 unit
+      speedCpm: 120,
+      maxPosition: 2,
+      loop: false,
+      lineWeights: [0, 10, 10],
+    });
+    expect(step.position).toBeCloseTo(1, 10);
+    expect(step.reachedEnd).toBe(false);
+  });
+
+  it('falls back to weight 1 per line when lineWeights are omitted', () => {
     let position = 0;
     const dt = 1 / 60;
     for (let i = 0; i < 300; i += 1) {
       position = stepScroll({
         position,
         deltaSeconds: dt,
-        speedLpm: 90, // 1.5 lines/s => 5 seconds -> 7.5 lines, but capped at maxPosition
+        speedCpm: 90, // 1.5 units/s => 5s -> 7.5 lines when each line has weight 1
         maxPosition: 100,
         loop: false,
       }).position;
@@ -112,9 +174,10 @@ describe('stepScroll', () => {
     const atEnd = stepScroll({
       position: 3.8,
       deltaSeconds: 0.5,
-      speedLpm: 120,
+      speedCpm: 120,
       maxPosition: 4,
       loop: false,
+      lineWeights: [4, 4, 4, 4, 4],
     });
     expect(atEnd.position).toBe(4);
     expect(atEnd.reachedEnd).toBe(true);
@@ -122,7 +185,7 @@ describe('stepScroll', () => {
     const alreadyAtEnd = stepScroll({
       position: 4,
       deltaSeconds: 0.5,
-      speedLpm: 120,
+      speedCpm: 120,
       maxPosition: 4,
       loop: false,
     });
@@ -130,39 +193,45 @@ describe('stepScroll', () => {
     expect(alreadyAtEnd.reachedEnd).toBe(true);
   });
 
-  it('wraps around when loop is enabled', () => {
-    const nearingEnd = stepScroll({
-      position: 4.75,
-      deltaSeconds: 0.25,
-      speedLpm: 120, // +0.5 -> 5.25 wraps to 0.25 with loopLength 5
-      maxPosition: 4,
+  it('wraps around accurately across unequal lines when loop is enabled', () => {
+    // 120 units/min = 2 units/s.
+    // Loop weights: [10, 2] (total 12). From position 1.5 (1 unit left on line 1):
+    // +1.5s = 3 units => 1 unit finishes line 1, wraps to 0, consumes 2/10 of line 0 -> 0.2
+    const wrapped = stepScroll({
+      position: 1.5,
+      deltaSeconds: 1.5,
+      speedCpm: 120,
+      maxPosition: 1,
       loop: true,
-      loopLength: 5,
+      loopLength: 2,
+      lineWeights: [10, 2],
     });
-    expect(nearingEnd.position).toBeCloseTo(0.25, 10);
-    expect(nearingEnd.reachedEnd).toBe(false);
+    expect(wrapped.position).toBeCloseTo(0.2, 10);
+    expect(wrapped.reachedEnd).toBe(false);
 
-    const staysInRange = stepScroll({
-      position: 3.5,
-      deltaSeconds: 0.25,
-      speedLpm: 120,
-      maxPosition: 4,
+    // Large delta wraps cleanly across multiple full cycles.
+    const multiWrap = stepScroll({
+      position: 0,
+      deltaSeconds: 13, // 26 units = 2 * 12 + 2 -> 0.2
+      speedCpm: 120,
+      maxPosition: 1,
       loop: true,
-      loopLength: 5,
+      loopLength: 2,
+      lineWeights: [10, 2],
     });
-    expect(staysInRange.position).toBeCloseTo(4, 10);
-    expect(staysInRange.reachedEnd).toBe(false);
+    expect(multiWrap.position).toBeCloseTo(0.2, 10);
+    expect(multiWrap.reachedEnd).toBe(false);
   });
 
   it('does not move when speed is zero or delta is invalid', () => {
     expect(
-      stepScroll({ position: 1.25, deltaSeconds: 1, speedLpm: 0, maxPosition: 4, loop: false }).position,
+      stepScroll({ position: 1.25, deltaSeconds: 1, speedCpm: 0, maxPosition: 4, loop: false }).position,
     ).toBe(1.25);
     expect(
-      stepScroll({ position: 1.25, deltaSeconds: -1, speedLpm: 120, maxPosition: 4, loop: false }).position,
+      stepScroll({ position: 1.25, deltaSeconds: -1, speedCpm: 120, maxPosition: 4, loop: false }).position,
     ).toBe(1.25);
     expect(
-      stepScroll({ position: 1.25, deltaSeconds: Number.NaN, speedLpm: 120, maxPosition: 4, loop: true, loopLength: 5 })
+      stepScroll({ position: 1.25, deltaSeconds: Number.NaN, speedCpm: 120, maxPosition: 4, loop: true, loopLength: 5 })
         .position,
     ).toBe(1.25);
   });
@@ -171,7 +240,7 @@ describe('stepScroll', () => {
     const outOfRange = stepScroll({
       position: 12,
       deltaSeconds: 0.1,
-      speedLpm: 120,
+      speedCpm: 120,
       maxPosition: 4,
       loop: false,
     });
@@ -180,7 +249,7 @@ describe('stepScroll', () => {
     const single = stepScroll({
       position: 0,
       deltaSeconds: 0.1,
-      speedLpm: 120,
+      speedCpm: 120,
       maxPosition: 0,
       loop: false,
     });

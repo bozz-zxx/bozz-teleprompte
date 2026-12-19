@@ -1,7 +1,7 @@
 import { resolveSystemLocale, translate, type MessageKey, type TranslateParams } from '../../shared/i18n.js';
 import { formatAccelerator, SHORTCUTS } from '../../shared/shortcuts.js';
 import { lineHeightPx, overlayHeight } from '../../shared/settings.js';
-import { SPEED_STEP_LPM } from '../../shared/scroll.js';
+import { SPEED_MAX_CPM, SPEED_MIN_CPM, SPEED_STEP_CPM } from '../../shared/scroll.js';
 import type {
   AppState,
   LocaleSetting,
@@ -65,7 +65,7 @@ const layerPastOut = byId<HTMLOutputElement>('layer-past-out');
 
 const speedEl = byId<HTMLInputElement>('speed');
 const speedOut = byId<HTMLOutputElement>('speed-out');
-const speedLps = byId<HTMLSpanElement>('speed-lps');
+const speedCps = byId<HTMLSpanElement>('speed-cps');
 const loopEl = byId<HTMLInputElement>('loop');
 
 const shortcutHint = byId<HTMLParagraphElement>('shortcut-hint');
@@ -76,7 +76,7 @@ const resetBtn = byId<HTMLButtonElement>('reset-btn');
 const progressEl = byId<HTMLInputElement>('progress');
 const progressInfo = byId<HTMLSpanElement>('progress-info');
 const speedNumberEl = byId<HTMLInputElement>('speed-number');
-const speedLpsInline = byId<HTMLSpanElement>('speed-lps-inline');
+const speedCpsInline = byId<HTMLSpanElement>('speed-cps-inline');
 const lockBtn = byId<HTMLButtonElement>('lock-btn');
 const resetPositionBtn = byId<HTMLButtonElement>('reset-position-btn');
 const statusText = byId<HTMLSpanElement>('status-text');
@@ -191,7 +191,7 @@ function applyStaticTranslations(): void {
     const key = el.dataset.i18nPlaceholder as MessageKey | undefined;
     if (key) el.setAttribute('placeholder', t(key));
   });
-  shortcutHint.textContent = t('shortcut.hint', { n: SPEED_STEP_LPM });
+  shortcutHint.textContent = t('shortcut.hint', { n: SPEED_STEP_CPM });
   populateFontPresetOptions();
   updateFileHint();
 }
@@ -210,9 +210,9 @@ function syncIfNotFocused(el: HTMLInputElement, value: string): void {
 
 function updateSpeedReadouts(value: number): void {
   setText(speedOut, String(value));
-  const lps = t('speed.lps', { n: (value / 60).toFixed(2) });
-  setText(speedLps, lps);
-  setText(speedLpsInline, lps);
+  const cps = t('speed.cps', { n: (value / 60).toFixed(2) });
+  setText(speedCps, cps);
+  setText(speedCpsInline, cps);
 }
 
 function syncForm(force = false): void {
@@ -267,7 +267,7 @@ function syncForm(force = false): void {
     setText(output, `${pct}%`);
   }
 
-  const speed = Math.round(s.speedLpm);
+  const speed = Math.round(s.speedCpm);
   if (force || document.activeElement !== speedEl) speedEl.value = String(speed);
   if (force || document.activeElement !== speedNumberEl) speedNumberEl.value = String(speed);
   updateSpeedReadouts(speed);
@@ -396,7 +396,7 @@ function bindRange(el: HTMLInputElement, onInput: (value: number) => void): void
 
 function applySpeed(raw: number, source: 'range' | 'number'): void {
   if (!Number.isFinite(raw)) return;
-  const value = clampInt(raw, 0, 600);
+  const value = clampInt(raw, SPEED_MIN_CPM, SPEED_MAX_CPM);
   if (source === 'range') {
     syncIfNotFocused(speedNumberEl, String(value));
   } else {
@@ -405,7 +405,7 @@ function applySpeed(raw: number, source: 'range' | 'number'): void {
   speedNumberEl.value = String(value);
   speedEl.value = String(value);
   updateSpeedReadouts(value);
-  queueUpdate({ speedLpm: value });
+  queueUpdate({ speedCpm: value });
 }
 
 function bindEvents(): void {
@@ -570,7 +570,7 @@ function bindEvents(): void {
   const applySpeedNumber = (): void => {
     const raw = Number(speedNumberEl.value);
     if (speedNumberEl.value.trim() === '' || !Number.isFinite(raw)) {
-      if (settings) speedNumberEl.value = String(Math.round(settings.speedLpm));
+      if (settings) speedNumberEl.value = String(Math.round(settings.speedCpm));
       return;
     }
     applySpeed(raw, 'number');

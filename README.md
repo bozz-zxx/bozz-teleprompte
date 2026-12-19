@@ -19,7 +19,7 @@ Bilingual README: [中文](#中文) · [English](#english)
   - 文稿内容
   - 可见行数 N（1–15），提词窗口高度自动 = `N × 行高像素`
   - 字号（12–160 px）、行高倍数（1.0–2.5）、字体族（CSS `font-family`）、文字颜色（默认 `#ffffff`）、描边/阴影强度（0–100%）
-  - 滚动速度：行/分钟（lpm，0–600），界面同时显示换算的「行/秒」；`requestAnimationFrame` + 时间差推进，连续平滑不跳行
+  - 滚动速度：字/分钟（0–1000，中文按字、英文按词匀速滚动，避免短行过慢或长行过快），界面同时显示换算的「字/秒」；`requestAnimationFrame` + 时间差推进，跨行边界精确消耗字数预算，连续平滑不跳行
   - 提词窗口宽度（200–3840 px）、整体不透明度（10–100%）
   - 水平镜像翻转
   - 焦点行位置：当前行位于可见区域的第几行（1-based，默认第 2 行）
@@ -31,8 +31,8 @@ Bilingual README: [中文](#中文) · [English](#english)
   | 操作 | 默认快捷键 |
   | --- | --- |
   | 播放 / 暂停 | `CommandOrControl+Alt+Space` |
-  | 加速（+10 行/分钟） | `CommandOrControl+Alt+Up` |
-  | 减速（-10 行/分钟） | `CommandOrControl+Alt+Down` |
+  | 加速（+20 字/分钟） | `CommandOrControl+Alt+Up` |
+  | 减速（-20 字/分钟） | `CommandOrControl+Alt+Down` |
   | 回到开头 | `CommandOrControl+Alt+R` |
   | 显示 / 隐藏提词窗口 | `CommandOrControl+Alt+H` |
   | 切换穿透锁定 | `CommandOrControl+Alt+L` |
@@ -131,7 +131,7 @@ assets/ build/          # 托盘图标、应用图标
   - Script text
   - Visible lines N (1–15); overlay height is derived automatically as `N × lineHeightPx`
   - Font size (12–160 px), line-height multiplier (1.0–2.5), font family (CSS `font-family`), text colour (default `#ffffff`), outline / shadow strength (0–100%)
-  - Scroll speed in lines per minute (0–600 lpm) with a live lines/second readout; driven by `requestAnimationFrame` + frame delta for smooth continuous motion
+  - Scroll speed in readable units (0–1000 CJK chars / words per minute) with a live units/second readout; driven by `requestAnimationFrame` + frame delta so short and long lines roll at a steady reading pace
   - Overlay width (200–3840 px) and overall opacity (10–100%)
   - Horizontal mirror
   - Focus row: which visible row holds the current line (1-based, default row 2)
@@ -143,8 +143,8 @@ assets/ build/          # 托盘图标、应用图标
   | Action | Default shortcut |
   | --- | --- |
   | Play / Pause | `CommandOrControl+Alt+Space` |
-  | Speed up (+10 lpm) | `CommandOrControl+Alt+Up` |
-  | Slow down (-10 lpm) | `CommandOrControl+Alt+Down` |
+  | Speed up (+20 words/min) | `CommandOrControl+Alt+Up` |
+  | Slow down (-20 words/min) | `CommandOrControl+Alt+Down` |
   | Back to start | `CommandOrControl+Alt+R` |
   | Show / hide overlay | `CommandOrControl+Alt+H` |
   | Toggle click-through lock | `CommandOrControl+Alt+L` |

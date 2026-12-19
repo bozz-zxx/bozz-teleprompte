@@ -2,6 +2,7 @@ import { opacityAtDistance } from '../../shared/opacity.js';
 import {
   computeFocusRowIndex,
   computeMaxScroll,
+  countScrollUnits,
   lineNumberFromPosition,
   progressFromPosition,
   stepScroll,
@@ -37,6 +38,7 @@ let focusRowIndex = 1;
 let lineHeightValue = 62;
 
 let visualLines: string[] = [];
+let visualLineWeights: number[] = [];
 let lineElements: HTMLDivElement[] = [];
 
 let wrappedText = '';
@@ -176,6 +178,7 @@ function rebuildLines(): void {
       return Array.from(text).length * settings!.fontSize * 0.6;
     };
     visualLines = wrapText(settings.text, availableWidth, measure);
+    visualLineWeights = visualLines.map(countScrollUnits);
     wrappedText = settings.text;
     wrappedWidth = availableWidth;
     wrappedFontKey = fontKey;
@@ -294,10 +297,11 @@ function frame(now: number): void {
       const step = stepScroll({
         position,
         deltaSeconds: dt,
-        speedLpm: settings.speedLpm,
+        speedCpm: settings.speedCpm,
         maxPosition: maxScroll,
         loop: settings.loop,
         loopLength: Math.max(1, totalLines),
+        lineWeights: visualLineWeights,
       });
       position = step.position;
       needsRedraw = true;

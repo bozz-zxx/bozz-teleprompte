@@ -25,7 +25,7 @@ import {
   computeMaxScroll,
   lineNumberFromPosition,
   progressFromPosition,
-  SPEED_STEP_LPM,
+  SPEED_STEP_CPM,
 } from '../shared/scroll.js';
 import type {
   AppState,
@@ -492,10 +492,10 @@ function handleShortcut(id: ShortcutId): void {
       sendOverlayCommand({ type: 'toggle' });
       break;
     case 'speedUp':
-      updateSettings({ speedLpm: adjustSpeed(settings.speedLpm, SPEED_STEP_LPM) });
+      updateSettings({ speedCpm: adjustSpeed(settings.speedCpm, SPEED_STEP_CPM) });
       break;
     case 'speedDown':
-      updateSettings({ speedLpm: adjustSpeed(settings.speedLpm, -SPEED_STEP_LPM) });
+      updateSettings({ speedCpm: adjustSpeed(settings.speedCpm, -SPEED_STEP_CPM) });
       break;
     case 'reset':
       sendOverlayCommand({ type: 'reset' });

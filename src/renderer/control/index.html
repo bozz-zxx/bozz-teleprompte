@@ -181,13 +181,14 @@
               <div class="control">
                 <div class="control-label">
                   <label for="speed" data-i18n="speed.label"></label>
-                  <span><output id="speed-out"></output> <span data-i18n="speed.lpm"></span></span>
+                  <span><output id="speed-out"></output> <span data-i18n="speed.cpm"></span></span>
                 </div>
-                <input id="speed" type="range" min="0" max="600" step="1" />
+                <input id="speed" type="range" min="0" max="1000" step="5" />
                 <div class="row-between">
-                  <span class="hint" id="speed-lps"></span>
+                  <span class="hint" id="speed-cps"></span>
                   <span class="hint" data-i18n="speed.range"></span>
                 </div>
+                <p class="hint" data-i18n="speed.hint"></p>
               </div>
               <label class="check">
                 <input id="loop" type="checkbox" />
@@ -220,11 +221,11 @@
           <div class="speed-wrap">
             <div class="control-label">
               <label for="speed-number" data-i18n="speed.label"></label>
-              <span id="speed-lps-inline" class="muted small"></span>
+              <span id="speed-cps-inline" class="muted small"></span>
             </div>
             <div class="speed-row">
-              <input id="speed-number" type="number" min="0" max="600" step="1" />
-              <span class="muted small" data-i18n="speed.lpm"></span>
+              <input id="speed-number" type="number" min="0" max="1000" step="1" />
+              <span class="muted small" data-i18n="speed.cpm"></span>
             </div>
           </div>
           <div class="transport-buttons">

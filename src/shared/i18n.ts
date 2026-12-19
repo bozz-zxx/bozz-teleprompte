@@ -54,9 +54,10 @@ const zh = {
   'layers.past': '已滚过行',
 
   'speed.label': '滚动速度',
-  'speed.lpm': '行/分钟',
-  'speed.lps': '≈ {n} 行/秒',
-  'speed.range': '0 – 600 行/分钟',
+  'speed.cpm': '字/分钟',
+  'speed.cps': '≈ {n} 字/秒',
+  'speed.range': '0 – 1000 字/分钟',
+  'speed.hint': '中文按字、英文按词匀速滚动，避免短行过慢或长行过快。',
 
   'shortcut.togglePlay': '播放 / 暂停',
   'shortcut.speedUp': '加速',
@@ -64,7 +65,7 @@ const zh = {
   'shortcut.reset': '回到开头',
   'shortcut.toggleOverlay': '显示 / 隐藏提词窗口',
   'shortcut.toggleLock': '切换穿透锁定',
-  'shortcut.hint': '全局快捷键在其他应用中同样生效；每次加速/减速 ±{n} 行/分钟。',
+  'shortcut.hint': '全局快捷键在其他应用中同样生效；每次加速/减速 ±{n} 字/分钟。',
   'shortcut.failed': '注册失败（可能被其他程序占用）',
 
   'transport.play': '播放',
@@ -150,9 +151,10 @@ const en: Record<MessageKey, string> = {
   'layers.past': 'Past lines',
 
   'speed.label': 'Scroll speed',
-  'speed.lpm': 'lines/min',
-  'speed.lps': '≈ {n} lines/s',
-  'speed.range': '0 – 600 lines/min',
+  'speed.cpm': 'words/min',
+  'speed.cps': '≈ {n} words/s',
+  'speed.range': '0 – 1000 words/min',
+  'speed.hint': 'Rolls at a steady pace (CJK chars / words), so short lines do not crawl and long lines do not rush.',
 
   'shortcut.togglePlay': 'Play / Pause',
   'shortcut.speedUp': 'Speed up',
@@ -160,7 +162,7 @@ const en: Record<MessageKey, string> = {
   'shortcut.reset': 'Back to start',
   'shortcut.toggleOverlay': 'Show / hide overlay',
   'shortcut.toggleLock': 'Toggle click-through lock',
-  'shortcut.hint': 'Global shortcuts work from any app; speed steps are ±{n} lines/min.',
+  'shortcut.hint': 'Global shortcuts work from any app; speed steps are ±{n} words/min.',
   'shortcut.failed': 'Not registered (another app may own it)',
 
   'transport.play': 'Play',

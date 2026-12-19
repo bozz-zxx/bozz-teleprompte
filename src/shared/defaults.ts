@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontFamily: SYSTEM_FONT_STACK,
   textColor: '#ffffff',
   outlineStrength: 0.55,
-  speedLpm: 120,
+  speedCpm: 200,
   width: 860,
   opacity: 1,
   mirrorHorizontal: false,

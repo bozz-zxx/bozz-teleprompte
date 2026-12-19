@@ -30,8 +30,8 @@ export interface Settings extends LayerOpacities {
   textColor: string;
   /** Outline / shadow strength in [0, 1]. */
   outlineStrength: number;
-  /** Scroll speed in lines per minute (0-600). */
-  speedLpm: number;
+  /** Scroll speed in readable units (CJK chars / words) per minute (0-1000). */
+  speedCpm: number;
   /** Overlay window width in CSS pixels. */
   width: number;
   /** Overall overlay opacity in [0.1, 1]. */
