@@ -172,6 +172,37 @@ export function stepScroll(input: ScrollStepInput): ScrollStepResult {
   return { position, reachedEnd: false };
 }
 
+export interface PageStepInput {
+  position: number;
+  /** +1 for next page, -1 for previous page. */
+  direction: 1 | -1;
+  /** Lines per page (typically visibleLines, clamped >= 1). */
+  pageSize: number;
+  /** Highest non-loop position (totalLines - 1). */
+  maxPosition: number;
+  loop: boolean;
+}
+
+/**
+ * Compute the target integer visual-line position for a page turn. Always
+ * aligns cleanly to whole visual lines so partial lines never linger at the
+ * edge after paging.
+ */
+export function stepPage(input: PageStepInput): number {
+  const maxPosition = Math.max(0, Number.isFinite(input.maxPosition) ? input.maxPosition : 0);
+  if (maxPosition <= 0) return 0;
+  const step = Math.max(1, Math.floor(Number.isFinite(input.pageSize) ? input.pageSize : 1));
+  const pos = clamp(Number.isFinite(input.position) ? input.position : 0, 0, maxPosition);
+  const eps = 1e-9;
+
+  if (input.direction > 0) {
+    if (pos >= maxPosition - eps) return input.loop ? 0 : maxPosition;
+    return Math.min(maxPosition, Math.floor(pos + eps) + step);
+  }
+  if (pos <= eps) return input.loop ? maxPosition : 0;
+  return Math.max(0, Math.ceil(pos - eps) - step);
+}
+
 /** Progress ratio in [0, 1] for the control window progress bar. */
 export function progressFromPosition(position: number, maxScroll: number): number {
   if (!Number.isFinite(position) || !Number.isFinite(maxScroll) || maxScroll <= 0) return 0;

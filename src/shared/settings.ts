@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from './defaults.js';
 import { parseOverlayPosition } from './position.js';
-import type { LocaleSetting, Settings, ThemeSetting } from './types.js';
+import type { LocaleSetting, ScrollMode, Settings, ThemeSetting } from './types.js';
 
 export const LIMITS = {
   visibleLines: { min: 1, max: 15 },
@@ -18,6 +18,7 @@ export const LIMITS = {
 
 const LOCALES: readonly LocaleSetting[] = ['auto', 'zh', 'en'];
 const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark'];
+const SCROLL_MODES: readonly ScrollMode[] = ['scroll', 'page'];
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -134,6 +135,7 @@ export function mergeSettings(input: unknown, base: Settings = DEFAULT_SETTINGS)
       LIMITS.outlineStrength.min,
       LIMITS.outlineStrength.max,
     ),
+    scrollMode: normalizeEnum(pick('scrollMode'), SCROLL_MODES, base.scrollMode),
     speedCpm: normalizeNumber(pick('speedCpm'), base.speedCpm, LIMITS.speedCpm.min, LIMITS.speedCpm.max),
     width: normalizeInt(pick('width'), base.width, LIMITS.width.min, LIMITS.width.max),
     opacity: normalizeNumber(pick('opacity'), base.opacity, LIMITS.opacity.min, LIMITS.opacity.max),

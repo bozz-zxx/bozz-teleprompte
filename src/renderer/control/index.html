@@ -180,6 +180,16 @@
               <legend data-i18n="group.scroll"></legend>
               <div class="control">
                 <div class="control-label">
+                  <label for="scroll-mode" data-i18n="speed.mode"></label>
+                </div>
+                <select id="scroll-mode">
+                  <option value="scroll" data-i18n="speed.modeScroll"></option>
+                  <option value="page" data-i18n="speed.modePage"></option>
+                </select>
+                <p id="page-mode-hint" class="hint is-hidden"></p>
+              </div>
+              <div id="speed-control" class="control">
+                <div class="control-label">
                   <label for="speed" data-i18n="speed.label"></label>
                   <span><output id="speed-out"></output> <span data-i18n="speed.cpm"></span></span>
                 </div>
@@ -209,6 +219,8 @@
         <div class="transport-row">
           <div class="transport-buttons">
             <button id="play-btn" class="btn btn-primary" type="button"></button>
+            <button id="prev-page-btn" class="btn is-hidden" type="button" data-i18n="transport.prevPage"></button>
+            <button id="next-page-btn" class="btn btn-primary is-hidden" type="button" data-i18n="transport.nextPage"></button>
             <button id="reset-btn" class="btn" type="button" data-i18n="transport.reset"></button>
           </div>
           <div class="progress-wrap">
@@ -218,7 +230,7 @@
             </div>
             <input id="progress" type="range" min="0" max="1000" step="1" value="0" />
           </div>
-          <div class="speed-wrap">
+          <div id="speed-wrap" class="speed-wrap">
             <div class="control-label">
               <label for="speed-number" data-i18n="speed.label"></label>
               <span id="speed-cps-inline" class="muted small"></span>

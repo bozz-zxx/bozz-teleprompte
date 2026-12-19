@@ -431,19 +431,36 @@ function createTray(): void {
 function updateTray(force = false): void {
   if (!tray || tray.isDestroyed()) return;
   const locale = resolveLocale();
-  const signature = [locale, locked, overlayVisible, overlayStatus.isPlaying].join('|');
+  const mode = settings.scrollMode;
+  const signature = [locale, mode, locked, overlayVisible, overlayStatus.isPlaying].join('|');
   if (!force && signature === lastTraySignature) return;
   lastTraySignature = signature;
+
+  const playbackItems: MenuItemConstructorOptions[] =
+    mode === 'page'
+      ? [
+          {
+            label: translate(locale, 'tray.nextPage'),
+            click: () => sendOverlayCommand({ type: 'nextPage' }),
+          },
+          {
+            label: translate(locale, 'tray.prevPage'),
+            click: () => sendOverlayCommand({ type: 'prevPage' }),
+          },
+        ]
+      : [
+          {
+            label: translate(locale, overlayStatus.isPlaying ? 'tray.pause' : 'tray.play'),
+            click: () => sendOverlayCommand({ type: 'toggle' }),
+          },
+        ];
 
   const template: MenuItemConstructorOptions[] = [
     {
       label: translate(locale, overlayVisible ? 'tray.hideOverlay' : 'tray.showOverlay'),
       click: () => setOverlayVisible(!overlayVisible),
     },
-    {
-      label: translate(locale, overlayStatus.isPlaying ? 'tray.pause' : 'tray.play'),
-      click: () => sendOverlayCommand({ type: 'toggle' }),
-    },
+    ...playbackItems,
     {
       label: translate(locale, 'tray.lock'),
       type: 'checkbox',
@@ -473,12 +490,18 @@ function updateTray(force = false): void {
 
 function updateSettings(partial: unknown): Settings {
   const previousLocale = resolveLocale();
+  const previousMode = settings.scrollMode;
   settings = mergeSettings(partial, settings);
   settingsStore?.set(settings);
   applyOverlayGeometry();
+  const modeChanged = previousMode !== settings.scrollMode;
+  if (modeChanged) {
+    syncPageShortcuts();
+    if (settings.scrollMode === 'page') sendOverlayCommand({ type: 'pause' });
+  }
   broadcastSettings();
   broadcastState();
-  if (previousLocale !== resolveLocale()) updateTray();
+  if (previousLocale !== resolveLocale() || modeChanged) updateTray();
   return settings;
 }
 
@@ -506,24 +529,69 @@ function handleShortcut(id: ShortcutId): void {
     case 'toggleLock':
       setLocked(!locked);
       break;
+    case 'nextPage':
+      if (settings.scrollMode === 'page') sendOverlayCommand({ type: 'nextPage' });
+      break;
+    case 'prevPage':
+      if (settings.scrollMode === 'page') sendOverlayCommand({ type: 'prevPage' });
+      break;
     default:
       break;
   }
 }
 
+function registerShortcutDefinition(definition: (typeof SHORTCUTS)[number]): ShortcutInfo {
+  const shouldBeActive = !definition.pageModeOnly || settings.scrollMode === 'page';
+  if (!shouldBeActive) {
+    return { id: definition.id, accelerator: definition.accelerator, registered: false, active: false };
+  }
+  let registered = false;
+  try {
+    registered = globalShortcut.register(definition.accelerator, () => handleShortcut(definition.id));
+  } catch (error) {
+    console.warn(`[shortcuts] registration threw for ${definition.accelerator}:`, error);
+    registered = false;
+  }
+  if (!registered) {
+    console.warn(`[shortcuts] failed to register ${definition.id} (${definition.accelerator})`);
+  }
+  return { id: definition.id, accelerator: definition.accelerator, registered, active: true };
+}
+
 function registerShortcuts(): void {
+  shortcutRegistrations = SHORTCUTS.map((definition) => registerShortcutDefinition(definition));
+}
+
+function syncPageShortcuts(): void {
+  const pageMode = settings.scrollMode === 'page';
   shortcutRegistrations = SHORTCUTS.map((definition) => {
-    let registered = false;
+    if (!definition.pageModeOnly) {
+      const existing = shortcutRegistrations.find((info) => info.id === definition.id);
+      return (
+        existing ?? {
+          id: definition.id,
+          accelerator: definition.accelerator,
+          registered: false,
+          active: true,
+        }
+      );
+    }
+    if (!pageMode) {
+      try {
+        globalShortcut.unregister(definition.accelerator);
+      } catch (error) {
+        console.warn(`[shortcuts] unregister threw for ${definition.accelerator}:`, error);
+      }
+      return { id: definition.id, accelerator: definition.accelerator, registered: false, active: false };
+    }
     try {
-      registered = globalShortcut.register(definition.accelerator, () => handleShortcut(definition.id));
-    } catch (error) {
-      console.warn(`[shortcuts] registration threw for ${definition.accelerator}:`, error);
-      registered = false;
+      if (globalShortcut.isRegistered(definition.accelerator)) {
+        return { id: definition.id, accelerator: definition.accelerator, registered: true, active: true };
+      }
+    } catch {
+      // Fall through to re-registration.
     }
-    if (!registered) {
-      console.warn(`[shortcuts] failed to register ${definition.id} (${definition.accelerator})`);
-    }
-    return { id: definition.id, accelerator: definition.accelerator, registered };
+    return registerShortcutDefinition(definition);
   });
 }
 
@@ -531,7 +599,7 @@ function registerShortcuts(): void {
 // IPC
 // ---------------------------------------------------------------------------
 
-const COMMAND_TYPES = new Set(['play', 'pause', 'toggle', 'reset', 'seek']);
+const COMMAND_TYPES = new Set(['play', 'pause', 'toggle', 'reset', 'nextPage', 'prevPage', 'seek']);
 
 function parseCommand(input: unknown): PlaybackCommand | null {
   if (typeof input !== 'object' || input === null) return null;
@@ -541,7 +609,7 @@ function parseCommand(input: unknown): PlaybackCommand | null {
     const position = typeof raw.position === 'number' && Number.isFinite(raw.position) ? raw.position : 0;
     return { type: 'seek', position: Math.max(0, position) };
   }
-  return { type: raw.type as 'play' | 'pause' | 'toggle' | 'reset' };
+  return { type: raw.type as 'play' | 'pause' | 'toggle' | 'reset' | 'nextPage' | 'prevPage' };
 }
 
 function registerIpcHandlers(): void {

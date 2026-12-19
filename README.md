@@ -20,6 +20,7 @@ Bilingual README: [中文](#中文) · [English](#english)
   - 可见行数 N（1–15），提词窗口高度自动 = `N × 行高像素`
   - 字号（12–160 px）、行高倍数（1.0–2.5）、字体族（CSS `font-family`）、文字颜色（默认 `#ffffff`）、描边/阴影强度（0–100%）
   - 滚动速度：字/分钟（0–1000，中文按字、英文按词匀速滚动，避免短行过慢或长行过快），界面同时显示换算的「字/秒」；`requestAnimationFrame` + 时间差推进，跨行边界精确消耗字数预算，连续平滑不跳行
+  - 翻页模式：可切换为手动翻页模式，每次翻过一个可见行数并带平滑过渡动画；默认全局快捷键 `Ctrl+↓` 下一页、`Ctrl+↑` 上一页（仅在翻页模式下注册，避免占用其他应用快捷键）
   - 提词窗口宽度（200–3840 px）、整体不透明度（10–100%）
   - 水平镜像翻转
   - 焦点行位置：当前行位于可见区域的第几行（1-based，默认第 2 行）
@@ -36,6 +37,8 @@ Bilingual README: [中文](#中文) · [English](#english)
   | 回到开头 | `CommandOrControl+Alt+R` |
   | 显示 / 隐藏提词窗口 | `CommandOrControl+Alt+H` |
   | 切换穿透锁定 | `CommandOrControl+Alt+L` |
+  | 翻到下一页（仅翻页模式） | `CommandOrControl+Down` |
+  | 翻到上一页（仅翻页模式） | `CommandOrControl+Up` |
 
   macOS 上 `CommandOrControl` 对应 `Cmd`，Windows/Linux 对应 `Ctrl`。
 
@@ -132,6 +135,7 @@ assets/ build/          # 托盘图标、应用图标
   - Visible lines N (1–15); overlay height is derived automatically as `N × lineHeightPx`
   - Font size (12–160 px), line-height multiplier (1.0–2.5), font family (CSS `font-family`), text colour (default `#ffffff`), outline / shadow strength (0–100%)
   - Scroll speed in readable units (0–1000 CJK chars / words per minute) with a live units/second readout; driven by `requestAnimationFrame` + frame delta so short and long lines roll at a steady reading pace
+  - Page mode: switch to manual paging (advances by visible lines with a smooth transition); default global shortcuts `Ctrl+↓` (next page) and `Ctrl+↑` (previous page) are registered only while page mode is active
   - Overlay width (200–3840 px) and overall opacity (10–100%)
   - Horizontal mirror
   - Focus row: which visible row holds the current line (1-based, default row 2)
@@ -148,6 +152,8 @@ assets/ build/          # 托盘图标、应用图标
   | Back to start | `CommandOrControl+Alt+R` |
   | Show / hide overlay | `CommandOrControl+Alt+H` |
   | Toggle click-through lock | `CommandOrControl+Alt+L` |
+  | Next page (page mode only) | `CommandOrControl+Down` |
+  | Previous page (page mode only) | `CommandOrControl+Up` |
 
   `CommandOrControl` maps to `Cmd` on macOS and `Ctrl` on Windows/Linux.
 

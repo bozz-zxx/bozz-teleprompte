@@ -10,6 +10,7 @@ import {
   progressFromPosition,
   SPEED_MAX_CPM,
   SPEED_STEP_CPM,
+  stepPage,
   stepScroll,
 } from '../src/shared/scroll.js';
 
@@ -254,5 +255,31 @@ describe('stepScroll', () => {
       loop: false,
     });
     expect(single).toEqual({ position: 0, reachedEnd: true });
+  });
+});
+
+describe('stepPage', () => {
+  it('advances and rewinds by visible page size aligned to whole lines', () => {
+    expect(stepPage({ position: 0, direction: 1, pageSize: 5, maxPosition: 12, loop: false })).toBe(5);
+    expect(stepPage({ position: 5, direction: 1, pageSize: 5, maxPosition: 12, loop: false })).toBe(10);
+    expect(stepPage({ position: 10, direction: 1, pageSize: 5, maxPosition: 12, loop: false })).toBe(12);
+    expect(stepPage({ position: 12, direction: 1, pageSize: 5, maxPosition: 12, loop: false })).toBe(12);
+
+    expect(stepPage({ position: 12, direction: -1, pageSize: 5, maxPosition: 12, loop: false })).toBe(7);
+    expect(stepPage({ position: 7, direction: -1, pageSize: 5, maxPosition: 12, loop: false })).toBe(2);
+    expect(stepPage({ position: 2, direction: -1, pageSize: 5, maxPosition: 12, loop: false })).toBe(0);
+    expect(stepPage({ position: 0, direction: -1, pageSize: 5, maxPosition: 12, loop: false })).toBe(0);
+  });
+
+  it('snaps fractional scroll positions to whole visual lines when paging', () => {
+    expect(stepPage({ position: 1.3, direction: 1, pageSize: 5, maxPosition: 12, loop: false })).toBe(6);
+    expect(stepPage({ position: 6.7, direction: -1, pageSize: 5, maxPosition: 12, loop: false })).toBe(2);
+  });
+
+  it('wraps around at ends when loop is enabled and handles empty/single-line scripts', () => {
+    expect(stepPage({ position: 8, direction: 1, pageSize: 5, maxPosition: 8, loop: true })).toBe(0);
+    expect(stepPage({ position: 0, direction: -1, pageSize: 5, maxPosition: 8, loop: true })).toBe(8);
+    expect(stepPage({ position: 0, direction: 1, pageSize: 5, maxPosition: 0, loop: true })).toBe(0);
+    expect(stepPage({ position: 0, direction: -1, pageSize: 5, maxPosition: 0, loop: false })).toBe(0);
   });
 });

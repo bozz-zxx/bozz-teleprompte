@@ -196,6 +196,13 @@ describe('parseSettings / mergeSettings', () => {
     expect(loaded.speedCpm).toBe(DEFAULT_SETTINGS.speedCpm);
     expect(loaded.text).toBe('legacy');
   });
+
+  it('validates scrollMode enum and defaults to scroll', () => {
+    expect(DEFAULT_SETTINGS.scrollMode).toBe('scroll');
+    expect(mergeSettings({ scrollMode: 'page' }).scrollMode).toBe('page');
+    expect(mergeSettings({ scrollMode: 'invalid' }).scrollMode).toBe('scroll');
+    expect(mergeSettings({ text: 'keep' }, mergeSettings({ scrollMode: 'page' })).scrollMode).toBe('page');
+  });
 });
 
 describe('overlay geometry', () => {

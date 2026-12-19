@@ -7,6 +7,7 @@ import type {
   LocaleSetting,
   OverlayStatus,
   ResolvedLocale,
+  ScrollMode,
   Settings,
   ShortcutInfo,
   ThemeSetting,
@@ -63,6 +64,9 @@ const layerUpcomingOut = byId<HTMLOutputElement>('layer-upcoming-out');
 const layerPastEl = byId<HTMLInputElement>('layer-past');
 const layerPastOut = byId<HTMLOutputElement>('layer-past-out');
 
+const scrollModeEl = byId<HTMLSelectElement>('scroll-mode');
+const pageModeHint = byId<HTMLParagraphElement>('page-mode-hint');
+const speedControlEl = byId<HTMLDivElement>('speed-control');
 const speedEl = byId<HTMLInputElement>('speed');
 const speedOut = byId<HTMLOutputElement>('speed-out');
 const speedCps = byId<HTMLSpanElement>('speed-cps');
@@ -72,9 +76,12 @@ const shortcutHint = byId<HTMLParagraphElement>('shortcut-hint');
 const shortcutList = byId<HTMLUListElement>('shortcut-list');
 
 const playBtn = byId<HTMLButtonElement>('play-btn');
+const prevPageBtn = byId<HTMLButtonElement>('prev-page-btn');
+const nextPageBtn = byId<HTMLButtonElement>('next-page-btn');
 const resetBtn = byId<HTMLButtonElement>('reset-btn');
 const progressEl = byId<HTMLInputElement>('progress');
 const progressInfo = byId<HTMLSpanElement>('progress-info');
+const speedWrapEl = byId<HTMLDivElement>('speed-wrap');
 const speedNumberEl = byId<HTMLInputElement>('speed-number');
 const speedCpsInline = byId<HTMLSpanElement>('speed-cps-inline');
 const lockBtn = byId<HTMLButtonElement>('lock-btn');
@@ -192,6 +199,9 @@ function applyStaticTranslations(): void {
     if (key) el.setAttribute('placeholder', t(key));
   });
   shortcutHint.textContent = t('shortcut.hint', { n: SPEED_STEP_CPM });
+  if (settings) {
+    setText(pageModeHint, t('speed.pageHint', { n: settings.visibleLines }));
+  }
   populateFontPresetOptions();
   updateFileHint();
 }
@@ -267,6 +277,16 @@ function syncForm(force = false): void {
     setText(output, `${pct}%`);
   }
 
+  const isPageMode = s.scrollMode === 'page';
+  scrollModeEl.value = s.scrollMode;
+  setText(pageModeHint, t('speed.pageHint', { n: s.visibleLines }));
+  pageModeHint.classList.toggle('is-hidden', !isPageMode);
+  speedControlEl.classList.toggle('is-hidden', isPageMode);
+  speedWrapEl.classList.toggle('is-hidden', isPageMode);
+  playBtn.classList.toggle('is-hidden', isPageMode);
+  prevPageBtn.classList.toggle('is-hidden', !isPageMode);
+  nextPageBtn.classList.toggle('is-hidden', !isPageMode);
+
   const speed = Math.round(s.speedCpm);
   if (force || document.activeElement !== speedEl) speedEl.value = String(speed);
   if (force || document.activeElement !== speedNumberEl) speedNumberEl.value = String(speed);
@@ -332,7 +352,12 @@ function rebuildShortcutList(shortcuts: ShortcutInfo[]): void {
     row.append(label, keys);
     li.appendChild(row);
 
-    if (!info.registered) {
+    if (!info.active) {
+      const inactive = document.createElement('div');
+      inactive.className = 'shortcut-failed';
+      inactive.textContent = t('shortcut.pageOnly');
+      li.appendChild(inactive);
+    } else if (!info.registered) {
       const failed = document.createElement('div');
       failed.className = 'shortcut-failed';
       failed.textContent = t('shortcut.failed');
@@ -367,6 +392,9 @@ function syncState(state: AppState): void {
   if (!state.overlayVisible) {
     statusText.className = 'status hidden';
     setText(statusText, t('transport.statusHidden'));
+  } else if (settings?.scrollMode === 'page') {
+    statusText.className = 'status';
+    setText(statusText, t('transport.statusPage'));
   } else {
     statusText.className = status.isPlaying ? 'status playing' : 'status';
     setText(statusText, status.isPlaying ? t('transport.statusPlaying') : t('transport.statusPaused'));
@@ -537,6 +565,10 @@ function bindEvents(): void {
     queueUpdate({ outlineStrength: pct / 100 });
   });
 
+  scrollModeEl.addEventListener('change', () => {
+    void api.updateSettings({ scrollMode: scrollModeEl.value as ScrollMode });
+  });
+
   mirrorEl.addEventListener('change', () => queueUpdate({ mirrorHorizontal: mirrorEl.checked }));
   loopEl.addEventListener('change', () => queueUpdate({ loop: loopEl.checked }));
 
@@ -590,6 +622,12 @@ function bindEvents(): void {
   playBtn.addEventListener('click', () => {
     if (!appState) return;
     void api.sendCommand({ type: appState.status.isPlaying ? 'pause' : 'play' });
+  });
+  prevPageBtn.addEventListener('click', () => {
+    void api.sendCommand({ type: 'prevPage' });
+  });
+  nextPageBtn.addEventListener('click', () => {
+    void api.sendCommand({ type: 'nextPage' });
   });
   resetBtn.addEventListener('click', () => {
     void api.sendCommand({ type: 'reset' });
@@ -663,6 +701,7 @@ async function init(): Promise<void> {
   api.onSettings((next) => {
     settings = next;
     syncForm();
+    if (appState) syncState(appState);
   });
   api.onState((state) => syncState(state));
 

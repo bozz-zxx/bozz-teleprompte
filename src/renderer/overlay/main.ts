@@ -5,6 +5,7 @@ import {
   countScrollUnits,
   lineNumberFromPosition,
   progressFromPosition,
+  stepPage,
   stepScroll,
 } from '../../shared/scroll.js';
 import { lineHeightPx } from '../../shared/settings.js';
@@ -14,6 +15,7 @@ import { wrapText } from '../../shared/wrap.js';
 const HORIZONTAL_PADDING = 24;
 const MAX_FRAME_DELTA_SECONDS = 0.1;
 const STATUS_INTERVAL_MS = 80;
+const PAGE_ANIM_DURATION_MS = 180;
 
 const api = window.teleprompter;
 const viewport = document.getElementById('text-viewport') as HTMLDivElement;
@@ -49,6 +51,7 @@ let needsRedraw = true;
 let lastFrameTime: number | null = null;
 let lastStatusAt = 0;
 let measureCtx: CanvasRenderingContext2D | null = null;
+let pageAnim: { startPos: number; targetPos: number; startTime: number } | null = null;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -188,9 +191,13 @@ function rebuildLines(): void {
   maxScroll = computeMaxScroll(totalLines);
   const loopLength = Math.max(1, totalLines);
   if (settings.loop) {
-    if (position >= loopLength) position %= loopLength;
+    if (position >= loopLength) {
+      position %= loopLength;
+      pageAnim = null;
+    }
   } else if (position > maxScroll) {
     position = maxScroll;
+    pageAnim = null;
   }
 
   applyStyles();
@@ -233,7 +240,8 @@ function sendStatus(force = false): void {
 }
 
 function play(): void {
-  if (!settings || isPlaying) return;
+  if (!settings || settings.scrollMode === 'page' || isPlaying) return;
+  pageAnim = null;
   if (!settings.loop && maxScroll > 0 && position >= maxScroll) position = 0;
   if (!settings.loop && maxScroll === 0) position = 0;
   isPlaying = true;
@@ -250,6 +258,30 @@ function pause(): void {
   sendStatus(true);
 }
 
+function turnPage(direction: 1 | -1): void {
+  if (!settings) return;
+  isPlaying = false;
+  lastFrameTime = null;
+  const basePos = pageAnim ? pageAnim.targetPos : position;
+  const targetPos = stepPage({
+    position: basePos,
+    direction,
+    pageSize: settings.visibleLines,
+    maxPosition: maxScroll,
+    loop: settings.loop,
+  });
+  if (Math.abs(targetPos - position) < 1e-6) {
+    pageAnim = null;
+    position = targetPos;
+    needsRedraw = true;
+    sendStatus(true);
+    return;
+  }
+  pageAnim = { startPos: position, targetPos, startTime: performance.now() };
+  needsRedraw = true;
+  sendStatus(true);
+}
+
 function handleCommand(command: PlaybackCommand): void {
   if (!settings) return;
   switch (command.type) {
@@ -260,17 +292,26 @@ function handleCommand(command: PlaybackCommand): void {
       pause();
       break;
     case 'toggle':
+      if (settings.scrollMode === 'page') return;
       if (isPlaying) pause();
       else play();
       break;
     case 'reset':
+      pageAnim = null;
       position = 0;
       isPlaying = false;
       lastFrameTime = null;
       needsRedraw = true;
       sendStatus(true);
       break;
+    case 'nextPage':
+      turnPage(1);
+      break;
+    case 'prevPage':
+      turnPage(-1);
+      break;
     case 'seek': {
+      pageAnim = null;
       const target = Number.isFinite(command.position) ? command.position : 0;
       position = clamp(target, 0, maxScroll);
       lastFrameTime = null;
@@ -287,7 +328,20 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   if (!settings) return;
 
-  if (isPlaying) {
+  if (pageAnim) {
+    const elapsed = Math.max(0, now - pageAnim.startTime);
+    const t = Math.min(1, elapsed / PAGE_ANIM_DURATION_MS);
+    const eased = 1 - Math.pow(1 - t, 3);
+    position = pageAnim.startPos + (pageAnim.targetPos - pageAnim.startPos) * eased;
+    needsRedraw = true;
+    if (t >= 1) {
+      position = pageAnim.targetPos;
+      pageAnim = null;
+      sendStatus(true);
+    } else {
+      sendStatus(false);
+    }
+  } else if (isPlaying) {
     const previous = lastFrameTime ?? now;
     lastFrameTime = now;
     let dt = (now - previous) / 1000;
@@ -575,6 +629,10 @@ window.addEventListener('contextmenu', (event) => event.preventDefault());
 
 api.onSettings((next) => {
   settings = next;
+  if (settings.scrollMode === 'page' && isPlaying) {
+    isPlaying = false;
+    lastFrameTime = null;
+  }
   rebuildLines();
   sendStatus(true);
 });

@@ -1,6 +1,7 @@
 export type LocaleSetting = 'auto' | 'zh' | 'en';
 export type ResolvedLocale = 'zh' | 'en';
 export type ThemeSetting = 'system' | 'light' | 'dark';
+export type ScrollMode = 'scroll' | 'page';
 
 /** Opacity tiers for the visible line layers. All values are in [0, 1]. */
 export interface LayerOpacities {
@@ -30,6 +31,8 @@ export interface Settings extends LayerOpacities {
   textColor: string;
   /** Outline / shadow strength in [0, 1]. */
   outlineStrength: number;
+  /** Scroll mode: continuous word-paced scroll or manual page turning. */
+  scrollMode: ScrollMode;
   /** Scroll speed in readable units (CJK chars / words) per minute (0-1000). */
   speedCpm: number;
   /** Overlay window width in CSS pixels. */
@@ -51,12 +54,16 @@ export type ShortcutId =
   | 'speedDown'
   | 'reset'
   | 'toggleOverlay'
-  | 'toggleLock';
+  | 'toggleLock'
+  | 'nextPage'
+  | 'prevPage';
 
 export interface ShortcutInfo {
   id: ShortcutId;
   accelerator: string;
   registered: boolean;
+  /** False when the shortcut is intentionally inactive in the current mode. */
+  active: boolean;
 }
 
 export interface OverlayStatus {
@@ -92,4 +99,6 @@ export type PlaybackCommand =
   | { type: 'pause' }
   | { type: 'toggle' }
   | { type: 'reset' }
+  | { type: 'nextPage' }
+  | { type: 'prevPage' }
   | { type: 'seek'; position: number };
